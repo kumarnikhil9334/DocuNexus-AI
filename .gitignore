@@ -1,0 +1,29 @@
+# API Keys and Credentials
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# Private Documents
+uploads/
+*.pdf
+
+# Logs and IDE
+*.log
+.vscode/
+.idea/
+
+# System Files
+.DS_Store
+Thumbs.db
