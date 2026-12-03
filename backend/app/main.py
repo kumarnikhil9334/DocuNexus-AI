@@ -1,18 +1,30 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.routes.auth_routes import router as auth_router
 from app.routes.document_routes import router as document_router
 from app.routes.chat_routes import router as chat_router
+from app.routes.conversation_routes import router as conversation_router
 
+
+# ==========================================
+# FASTAPI APPLICATION
+# ==========================================
 
 app = FastAPI(
     title="DocuNexus AI",
-    description="Multi-PDF RAG Chatbot with Semantic Caching",
-    version="1.0.0"
+    description=(
+        "AI-Powered Knowledge Repository "
+        "& Document Intelligence Platform"
+    ),
+    version="2.0.0"
 )
 
 
-# CORS configuration for React frontend
+# ==========================================
+# CORS CONFIGURATION
+# ==========================================
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -25,22 +37,40 @@ app.add_middleware(
 )
 
 
-# Register document upload routes
+# ==========================================
+# REGISTER API ROUTERS
+# ==========================================
+
+app.include_router(auth_router)
+
 app.include_router(document_router)
 
-
-# Register AI chatbot routes
 app.include_router(chat_router)
 
+app.include_router(conversation_router)
+
+
+# ==========================================
+# HOME ENDPOINT
+# ==========================================
 
 @app.get("/")
 def home():
+
     return {
         "project": "DocuNexus AI",
-        "message": "Backend is running successfully"
+        "version": "2.0.0",
+        "message": "DocuNexus AI Backend is running"
     }
 
 
+# ==========================================
+# HEALTH CHECK
+# ==========================================
+
 @app.get("/health")
 def health():
-    return {"status": "healthy"}
+
+    return {
+        "status": "healthy"
+    }

@@ -1,26 +1,24 @@
 
 import { useState, useEffect, useRef } from 'react'
-
 import {
-  Layers, Plus, UploadCloud, FileText, Search,
-  Sparkles, ArrowUp, ArrowUpRight, Database,
-  Zap, Files, Bot, User, Copy, Check,
-  PanelLeftClose, PanelLeftOpen, Activity,
-  GitCompare, ScanSearch, BarChart3,
-  AlertCircle, LoaderCircle, RefreshCw,
-  X, Server, Cpu, Code2
+  FileText, Search, Sparkles, ArrowUp, ArrowUpRight,
+  Database, Zap, Files, User, Copy, Check,
+  PanelLeftClose, PanelLeftOpen, GitCompare,
+  ScanSearch, BarChart3, AlertCircle, LoaderCircle,
+  RefreshCw, X, LogOut, MessageSquare, History,
+  Pencil, Trash2, Paperclip, Sun, Moon, MoreHorizontal,
+  UploadCloud, ChevronDown
 } from 'lucide-react'
 
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-import {
-  PieChart, Pie, Cell, ResponsiveContainer
-} from 'recharts'
-
+import Login from './components/Login'
+import KnowledgeRepository from './components/KnowledgeRepository'
 import './App.css'
 
-const API_URL = 'http://127.0.0.1:8000'
+const API_URL =
+  import.meta.env.VITE_API_URL || 'http://127.0.0.1:8001'
 
 const cleanFilename = (name = '') =>
   name.replace(/^[a-f0-9]{32}_/, '')
@@ -28,132 +26,389 @@ const cleanFilename = (name = '') =>
 const suggestions = [
   {
     icon: FileText,
-    title: 'Summarize PDF',
-    description: 'Get a quick document overview',
+    title: 'Summarize',
+    description: 'Understand documents quickly',
     prompt: 'Summarize this document'
   },
   {
     icon: ScanSearch,
-    title: 'Extract Insights',
-    description: 'Discover important information',
+    title: 'Discover Insights',
+    description: 'Find meaningful information',
     prompt: 'What are the key highlights?'
   },
   {
     icon: GitCompare,
     title: 'Compare Documents',
-    description: 'Analyze multiple PDFs together',
+    description: 'Explore differences and similarities',
     prompt: 'Compare all documents'
   },
   {
     icon: BarChart3,
-    title: 'Technical Analysis',
-    description: 'Explore technical information',
+    title: 'Deep Analysis',
+    description: 'Explore technical details',
     prompt: 'What are the technical details?'
   }
 ]
 
-function App() {
+function NexusLogo({ size = 40 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M10 3H29L40 14V45H10V3Z"
+        fill="#103F32"
+        stroke="#F5AA23"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path d="M29 3V14H40L29 3Z" fill="#F5AA23" />
+      <path
+        d="M18 23L31 20L25 35L18 23Z"
+        stroke="#F5AA23"
+        strokeWidth="1.8"
+      />
+      <circle cx="18" cy="23" r="3.5" fill="#F5AA23" />
+      <circle cx="31" cy="20" r="3.5" fill="#F5AA23" />
+      <circle cx="25" cy="35" r="3.5" fill="#F5AA23" />
+    </svg>
+  )
+}
 
+function WelcomeScreen({ user, busy, onSuggestion }) {
+  return (
+    <section className="welcome">
+      <div className="welcome-hero">
+        <div className="hero-art">
+          <div className="hero-orbit orbit-one" />
+          <div className="hero-orbit orbit-two" />
+          <span className="orbit-node node-one" />
+          <span className="orbit-node node-two" />
+          <span className="orbit-node node-three" />
+
+          <div className="welcome-logo">
+            <NexusLogo size={76} />
+          </div>
+        </div>
+
+        <div className="welcome-tag">
+          <Sparkles size={13} />
+          YOUR INTELLIGENCE STUDIO
+        </div>
+
+        <h1>
+          Beyond Documents.
+          <span>Into Intelligence.</span>
+        </h1>
+
+        <p>
+          Welcome, {user?.name?.split(' ')[0] || 'User'}.
+          Discover meaningful insights across your documents.
+        </p>
+
+        <div className="hero-features">
+          <span><Database size={14} /> Vector Search</span>
+          <span><Zap size={14} /> Semantic Cache</span>
+          <span><History size={14} /> Chat Memory</span>
+        </div>
+      </div>
+
+      <div className="quick-actions-heading">
+        Explore your knowledge
+      </div>
+
+      <div className="suggestions">
+        {suggestions.map(item => {
+          const Icon = item.icon
+
+          return (
+            <button
+              type="button"
+              className="suggestion-card"
+              key={item.title}
+              disabled={busy}
+              onClick={() => onSuggestion(item)}
+            >
+              <div className="suggestion-icon">
+                <Icon size={21} />
+              </div>
+
+              <strong>{item.title}</strong>
+              <small>{item.description}</small>
+
+              <span className="suggestion-arrow">
+                <ArrowUpRight size={16} />
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function ChatMessage({ message, copied, onCopy }) {
+  const isAssistant = message.role === 'assistant'
+
+  return (
+    <article className={`message ${message.role}`}>
+      <div className="avatar">
+        {isAssistant
+          ? <NexusLogo size={29} />
+          : <User size={19} />}
+      </div>
+
+      <div className="message-content">
+        <div className="message-heading">
+          <strong>
+            {isAssistant ? 'DocuNexus AI' : 'You'}
+          </strong>
+
+          {isAssistant && message.cached && (
+            <span className="cache-badge">
+              <Zap size={12} />
+              Cache Hit
+            </span>
+          )}
+
+          {isAssistant &&
+            !message.cached &&
+            message.responseType === 'rag' && (
+              <span className="rag-badge">
+                <Sparkles size={12} />
+                RAG Response
+              </span>
+            )}
+
+          {message.contextUsed && (
+            <span className="rag-badge">
+              <History size={12} />
+              Context Used
+            </span>
+          )}
+        </div>
+
+        <div className="answer-text">
+          {isAssistant ? (
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              {message.content}
+            </ReactMarkdown>
+          ) : message.content}
+        </div>
+
+        {message.sources?.length > 0 && (
+          <details className="sources">
+            <summary>
+              <FileText size={16} />
+              Retrieved sources ({message.sources.length})
+              <ChevronDown size={15} />
+            </summary>
+
+            <div className="source-list">
+              {message.sources.map((source, index) => (
+                <div className="source-card" key={index}>
+                  <div className="source-icon">
+                    <FileText size={19} />
+                  </div>
+
+                  <div>
+                    <strong>
+                      {cleanFilename(source.filename)}
+                    </strong>
+
+                    <small>
+                      Chunk {source.chunk_id}
+
+                      {source.score != null &&
+                        ` · Similarity: ${Number(
+                          source.score
+                        ).toFixed(3)}`}
+                    </small>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+
+        {isAssistant && (
+          <div className="message-actions">
+            <button
+              type="button"
+              className="copy-button"
+              onClick={onCopy}
+            >
+              {copied
+                ? <Check size={15} />
+                : <Copy size={15} />}
+
+              {copied ? 'Copied' : 'Copy answer'}
+            </button>
+          </div>
+        )}
+      </div>
+    </article>
+  )
+}
+
+function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
   const [files, setFiles] = useState([])
   const [documents, setDocuments] = useState([])
   const [selectedDocuments, setSelectedDocuments] = useState([])
+  const [activeDocumentIds, setActiveDocumentIds] = useState([])
+
   const [mode, setMode] = useState('auto')
   const [question, setQuestion] = useState('')
   const [messages, setMessages] = useState([])
+
   const [uploading, setUploading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [connected, setConnected] = useState(null)
+
+  const [activePage, setActivePage] = useState('chat')
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => window.innerWidth > 768
+  )
+
   const [documentSearch, setDocumentSearch] = useState('')
+  const [contextOpen, setContextOpen] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
   const [copiedIndex, setCopiedIndex] = useState(null)
+
+  const [conversations, setConversations] = useState([])
+  const [conversationId, setConversationId] = useState(null)
+  const [conversationTitle, setConversationTitle] = useState('')
+  const [chatSearch, setChatSearch] = useState('')
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState('')
+  const [conversationBusy, setConversationBusy] = useState(false)
+  const [openMenu, setOpenMenu] = useState(null)
 
   const fileInputRef = useRef(null)
   const chatContainerRef = useRef(null)
   const questionRef = useRef(null)
+  const searchRef = useRef(null)
+  const historyRequestRef = useRef(0)
 
-  const busy = uploading || loading
+  const busy = uploading || loading || conversationBusy
 
-  // Load documents
+  const authenticatedFetch = async (url, options = {}) => {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        ...options.headers,
+        Authorization: `Bearer ${token}`
+      }
+    })
+
+    if (response.status === 401) {
+      onLogout()
+      throw new Error('Session expired. Please sign in again.')
+    }
+
+    return response
+  }
+
+  const readResponse = async (response, fallback) => {
+    const data = await response.json().catch(() => ({}))
+
+    if (!response.ok) {
+      throw new Error(
+        typeof data.detail === 'string'
+          ? data.detail
+          : fallback
+      )
+    }
+
+    return data
+  }
 
   const loadDocuments = async () => {
-
     try {
+      const response = await authenticatedFetch(
+        `${API_URL}/documents/`
+      )
 
-      const response = await fetch(`${API_URL}/documents/`)
-
-      if (!response.ok) {
-        throw new Error('Unable to load documents')
-      }
-
-      const data = await response.json()
+      const data = await readResponse(
+        response,
+        'Unable to load documents.'
+      )
 
       setDocuments(data.documents || [])
       setConnected(true)
-
     } catch (err) {
-
       setConnected(false)
       setError(err.message)
+    }
+  }
 
+  const loadConversations = async () => {
+    const requestId = ++historyRequestRef.current
+
+    setHistoryLoading(true)
+    setHistoryError('')
+
+    try {
+      const response = await authenticatedFetch(
+        `${API_URL}/conversations/`
+      )
+
+      const data = await readResponse(
+        response,
+        'Unable to load chat history.'
+      )
+
+      if (requestId === historyRequestRef.current) {
+        setConversations(data.conversations || [])
+      }
+    } catch (err) {
+      if (requestId === historyRequestRef.current) {
+        setHistoryError(err.message)
+      }
+    } finally {
+      if (requestId === historyRequestRef.current) {
+        setHistoryLoading(false)
+      }
     }
   }
 
   useEffect(() => {
     loadDocuments()
-  }, [])
+    loadConversations()
+  }, [token])
 
   useEffect(() => {
-
     const container = chatContainerRef.current
 
-    if (container && (messages.length || loading || error)) {
+    if (activePage === 'chat' && container) {
       container.scrollTo({
         top: container.scrollHeight,
-        behavior: 'smooth'
+        behavior: window.matchMedia(
+          '(prefers-reduced-motion: reduce)'
+        ).matches ? 'auto' : 'smooth'
       })
     }
+  }, [messages, loading, error, activePage])
 
-  }, [messages, loading, error])
+  useEffect(() => {
+    const handleEscape = event => {
+      if (event.key === 'Escape') {
+        setOpenMenu(null)
+        setContextOpen(false)
+      }
+    }
 
-  // Analytics
+    document.addEventListener('keydown', handleEscape)
 
-  const totalChunks = documents.reduce(
-    (total, doc) => total + Number(doc.total_chunks || 0),
-    0
-  )
-
-  const cacheHits = messages.filter(
-    message => message.cached === true
-  ).length
-
-  const ragResponses = messages.filter(
-    message => message.responseType === 'rag' && !message.cached
-  ).length
-
-  const totalResponses = cacheHits + ragResponses
-
-  const cacheRate = totalResponses
-    ? Math.round((cacheHits / totalResponses) * 100)
-    : 0
-
-  const chartData = totalResponses
-    ? [
-        { name: 'Cache Hits', value: cacheHits },
-        { name: 'RAG Responses', value: ragResponses }
-      ]
-    : [
-        { name: 'No responses', value: 1 }
-      ]
-
-  const chartColors = totalResponses
-    ? ['#059669', '#a7f3d0']
-    : ['#e5e7eb']
-
-  const latestResponse = [...messages]
-    .reverse()
-    .find(message => message.role === 'assistant')
+    return () => {
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [])
 
   const filteredDocuments = documents.filter(doc =>
     cleanFilename(doc.filename)
@@ -161,9 +416,228 @@ function App() {
       .includes(documentSearch.toLowerCase())
   )
 
-  // File selection
+  const filteredConversations = conversations.filter(chat =>
+    (chat.title || 'Untitled conversation')
+      .toLowerCase()
+      .includes(chatSearch.toLowerCase())
+  )
+
+  const totalChunks = documents.reduce(
+    (total, doc) => total + (Number(doc.total_chunks) || 0),
+    0
+  )
+
+  const activeDocumentNames = documents
+    .filter(doc => activeDocumentIds.includes(doc.document_id))
+    .map(doc => cleanFilename(doc.filename))
+
+  const modeLabel =
+    mode === 'all'
+      ? 'All documents'
+      : mode === 'selected'
+        ? `${selectedDocuments.length} selected`
+        : activeDocumentIds.length
+          ? `Auto · ${activeDocumentIds.length} active`
+          : 'Auto context'
+
+  const clearFiles = () => {
+    setFiles([])
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }
+
+  const resetConversation = () => {
+    setConversationId(null)
+    setConversationTitle('')
+    setActiveDocumentIds([])
+    setSelectedDocuments([])
+    setMessages([])
+    setQuestion('')
+    setError('')
+    setCopiedIndex(null)
+    setMode('auto')
+    setContextOpen(false)
+    setOpenMenu(null)
+    clearFiles()
+  }
+
+  const startNewChat = () => {
+    if (busy) return
+
+    if (
+      (question.trim() || files.length) &&
+      !window.confirm('Discard the current draft?')
+    ) {
+      return
+    }
+
+    resetConversation()
+    setActivePage('chat')
+
+    if (window.innerWidth <= 768) {
+      setSidebarOpen(false)
+    }
+  }
+
+  const openConversation = async id => {
+    if (busy) return
+
+    if (
+      (question.trim() || files.length) &&
+      !window.confirm('Discard the current draft?')
+    ) {
+      return
+    }
+
+    setConversationBusy(true)
+    setHistoryError('')
+    setOpenMenu(null)
+
+    try {
+      const response = await authenticatedFetch(
+        `${API_URL}/conversations/${id}`
+      )
+
+      const data = await readResponse(
+        response,
+        'Unable to open conversation.'
+      )
+
+      const conversation = data.conversation
+      const savedMessages = data.messages || []
+
+      setConversationId(conversation.conversation_id)
+      setConversationTitle(
+        conversation.title || 'Untitled conversation'
+      )
+
+      setActiveDocumentIds(
+        conversation.active_document_ids ||
+        conversation.document_ids ||
+        savedMessages.at(-1)?.document_ids ||
+        []
+      )
+
+      setMessages(savedMessages.map(message => ({
+        id: message.message_id,
+        role: message.role,
+        content: message.content,
+        sources: message.sources || [],
+        cached: Boolean(message.cached),
+        responseType: message.response_type,
+        documentIds: message.document_ids || [],
+        contextUsed: Boolean(message.context_used)
+      })))
+
+      setSelectedDocuments([])
+      setMode('auto')
+      setQuestion('')
+      setError('')
+      setCopiedIndex(null)
+      setContextOpen(false)
+      clearFiles()
+      setActivePage('chat')
+
+      if (window.innerWidth <= 768) {
+        setSidebarOpen(false)
+      }
+    } catch (err) {
+      setHistoryError(err.message)
+    } finally {
+      setConversationBusy(false)
+    }
+  }
+
+  const renameConversation = async chat => {
+    if (busy) return
+
+    setOpenMenu(null)
+
+    const title = window.prompt(
+      'Rename conversation',
+      chat.title || ''
+    )
+
+    if (title === null) return
+
+    const newTitle = title.trim()
+
+    if (!newTitle || newTitle.length > 150) {
+      setHistoryError('Enter a name between 1 and 150 characters.')
+      return
+    }
+
+    setConversationBusy(true)
+    setHistoryError('')
+
+    try {
+      const response = await authenticatedFetch(
+        `${API_URL}/conversations/${chat.conversation_id}`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ title: newTitle })
+        }
+      )
+
+      const data = await readResponse(
+        response,
+        'Unable to rename conversation.'
+      )
+
+      if (conversationId === chat.conversation_id) {
+        setConversationTitle(data.title || newTitle)
+      }
+
+      await loadConversations()
+    } catch (err) {
+      setHistoryError(err.message)
+    } finally {
+      setConversationBusy(false)
+    }
+  }
+
+  const deleteConversation = async chat => {
+    if (busy) return
+
+    setOpenMenu(null)
+
+    if (!window.confirm(`Delete "${chat.title}" permanently?`)) {
+      return
+    }
+
+    setConversationBusy(true)
+    setHistoryError('')
+
+    try {
+      const response = await authenticatedFetch(
+        `${API_URL}/conversations/${chat.conversation_id}`,
+        { method: 'DELETE' }
+      )
+
+      await readResponse(
+        response,
+        'Unable to delete conversation.'
+      )
+
+      if (conversationId === chat.conversation_id) {
+        resetConversation()
+      }
+
+      await loadConversations()
+    } catch (err) {
+      setHistoryError(err.message)
+    } finally {
+      setConversationBusy(false)
+    }
+  }
 
   const selectFiles = incomingFiles => {
+    if (busy) return
 
     const incoming = Array.from(incomingFiles)
 
@@ -172,18 +646,21 @@ function App() {
       file.size <= 10 * 1024 * 1024
     )
 
-    setFiles(validFiles)
+    setFiles(previous => {
+      const uniqueFiles = new Map()
 
-    if (validFiles.length !== incoming.length) {
-      setError('Only PDF files up to 10 MB are supported.')
-    } else {
-      setError('')
-    }
-  }
+      for (const file of [...previous, ...validFiles]) {
+        const key = `${file.name}-${file.size}-${file.lastModified}`
+        uniqueFiles.set(key, file)
+      }
 
-  const removeFile = index => {
-    setFiles(previous =>
-      previous.filter((_, i) => i !== index)
+      return Array.from(uniqueFiles.values())
+    })
+
+    setError(
+      validFiles.length !== incoming.length
+        ? 'Only PDF files up to 10 MB are supported.'
+        : ''
     )
 
     if (fileInputRef.current) {
@@ -191,10 +668,13 @@ function App() {
     }
   }
 
-  // Upload documents
+  const removeFile = index => {
+    setFiles(previous =>
+      previous.filter((_, i) => i !== index)
+    )
+  }
 
   const uploadDocuments = async () => {
-
     if (!files.length || busy) return
 
     setUploading(true)
@@ -207,8 +687,7 @@ function App() {
     })
 
     try {
-
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${API_URL}/documents/upload`,
         {
           method: 'POST',
@@ -216,11 +695,10 @@ function App() {
         }
       )
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error('PDF upload failed')
-      }
+      const data = await readResponse(
+        response,
+        'PDF upload failed.'
+      )
 
       const successful = (data.results || []).filter(
         item => item.status === 'success'
@@ -233,56 +711,45 @@ function App() {
       await loadDocuments()
 
       if (successful.length) {
-
         setSelectedDocuments(
           successful.map(item => item.document_id)
         )
-
         setMode('selected')
       }
 
-      if (failed.length) {
+      clearFiles()
 
+      if (failed.length) {
         setError(
           failed.map(item =>
             `${cleanFilename(item.filename)}: ${item.message}`
           ).join('\n')
         )
       }
-
-      setFiles([])
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ''
-      }
-
     } catch (err) {
-
       setError(err.message)
-
     } finally {
-
       setUploading(false)
-
     }
   }
 
-  // Document selection
+  const changeMode = nextMode => {
+    if (busy) return
+
+    setMode(nextMode)
+    setSelectedDocuments([])
+  }
 
   const toggleDocument = id => {
-
     if (busy) return
 
     if (mode === 'all') {
-
       setSelectedDocuments(
         documents
           .map(doc => doc.document_id)
           .filter(docId => docId !== id)
       )
-
     } else {
-
       setSelectedDocuments(previous =>
         previous.includes(id)
           ? previous.filter(docId => docId !== id)
@@ -293,33 +760,34 @@ function App() {
     setMode('selected')
   }
 
-  const changeMode = nextMode => {
-    setMode(nextMode)
-    setSelectedDocuments([])
-  }
-
-  // Chat API
-
   const sendMessage = async event => {
-
     event.preventDefault()
 
     const currentQuestion = question.trim()
 
     if (!currentQuestion || busy) return
 
+    if (files.length) {
+      setError('Upload the attached PDFs before sending your question.')
+      return
+    }
+
     if (!documents.length) {
-      setError('Please upload a PDF before asking a question.')
+      setError('Please attach and upload a PDF first.')
       return
     }
 
     if (mode === 'selected' && !selectedDocuments.length) {
-      setError('Please select at least one PDF.')
+      setError('Select at least one document.')
       return
     }
 
     const payload = {
       question: currentQuestion
+    }
+
+    if (conversationId) {
+      payload.conversation_id = conversationId
     }
 
     if (mode === 'selected') {
@@ -343,77 +811,73 @@ function App() {
     setQuestion('')
     setLoading(true)
     setError('')
+    setContextOpen(false)
 
     try {
+      const response = await authenticatedFetch(
+        `${API_URL}/chat/`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        }
+      )
 
-      const response = await fetch(`${API_URL}/chat/`, {
+      const data = await readResponse(
+        response,
+        'Unable to generate a response.'
+      )
 
-        method: 'POST',
+      if (data.conversation_id) {
+        setConversationId(data.conversation_id)
 
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        if (!conversationId) {
+          const title = currentQuestion.replace(/\s+/g, ' ')
 
-        body: JSON.stringify(payload)
-
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-
-        throw new Error(
-          typeof data.detail === 'string'
-            ? data.detail
-            : 'Unable to generate response'
-        )
+          setConversationTitle(
+            title.length > 60
+              ? `${title.slice(0, 57)}...`
+              : title
+          )
+        }
       }
 
+      setActiveDocumentIds(data.document_ids || [])
+      setMode('auto')
+      setSelectedDocuments([])
+
       setMessages(previous => [
-        ...previous,
+        ...previous.map((message, index) =>
+          index === previous.length - 1
+            ? { ...message, id: data.user_message_id }
+            : message
+        ),
         {
+          id: data.assistant_message_id,
           role: 'assistant',
           content: data.answer || 'No answer returned.',
           sources: data.sources || [],
-          cached: data.cached,
+          cached: Boolean(data.cached),
           responseType: data.response_type,
-          documentIds: data.document_ids || []
+          documentIds: data.document_ids || [],
+          contextUsed: Boolean(data.context_used)
         }
       ])
 
+      await loadConversations()
     } catch (err) {
-
       setError(err.message)
       setQuestion(currentQuestion)
-
+      setMessages(previous => previous.slice(0, -1))
     } finally {
-
       setLoading(false)
-
     }
   }
 
-  // New conversation
-
-  const startNewChat = () => {
-
-    if (busy) return
-
-    setMessages([])
-    setQuestion('')
-    setError('')
-    setSelectedDocuments([])
-    setCopiedIndex(null)
-    setMode('auto')
-
-  }
-
-  // Copy answer
-
   const copyAnswer = async (content, index) => {
-
     try {
-
       await navigator.clipboard.writeText(content)
       setCopiedIndex(index)
 
@@ -422,992 +886,733 @@ function App() {
           previous === index ? null : previous
         )
       }, 2000)
-
     } catch {
-
       setError('Unable to copy answer.')
-
     }
   }
 
-  const modeLabel =
-    mode === 'auto'
-      ? 'Auto Select'
-      : mode === 'all'
-      ? 'All Documents'
-      : `${selectedDocuments.length} PDFs Selected`
+  const openKnowledgeRepository = () => {
+    if (busy) return
+
+    setActivePage('repository')
+    setContextOpen(false)
+
+    if (window.innerWidth <= 768) {
+      setSidebarOpen(false)
+    }
+  }
+
+  const openChat = () => {
+    setActivePage('chat')
+    loadDocuments()
+  }
+
+  const applySuggestion = item => {
+    if (item.title === 'Compare Documents') {
+      changeMode('all')
+    }
+
+    setQuestion(item.prompt)
+    questionRef.current?.focus()
+  }
 
   return (
-
     <div className="app-shell">
-
-      {/* TOP NAVIGATION */}
-
-      <header className="topbar">
-
-        <div className="brand">
-
-          <button
-            className="sidebar-toggle"
-            aria-label="Toggle document sidebar"
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-          >
-            {sidebarOpen
-              ? <PanelLeftClose size={21} />
-              : <PanelLeftOpen size={21} />}
-          </button>
-
-          <div className="brand-logo">
-            <Layers size={25} />
-          </div>
-
-          <div>
-            <h2>DocuNexus <span>AI</span></h2>
-            <p>Enterprise Document Intelligence</p>
-          </div>
-
-        </div>
-
-        <div className="topbar-right">
-
-          <span className="version-badge">
-            <Sparkles size={14} />
-            AI WORKSPACE
-          </span>
-
-          <div className="connection-status">
-
-            <span className={`status-dot ${
-              connected === true
-                ? 'online'
-                : connected === false
-                ? 'offline'
-                : 'pending'
-            }`} />
-
-            {connected === true
-              ? 'Document API Connected'
-              : connected === false
-              ? 'Connection Failed'
-              : 'Connecting...'}
-
-          </div>
-
-          <div className="profile-avatar">
-            <User size={19} />
-          </div>
-
-        </div>
-
-      </header>
-
       <div className={`workspace ${
-        !sidebarOpen ? 'sidebar-collapsed' : ''
+        sidebarOpen ? '' : 'sidebar-collapsed'
       }`}>
 
-        {/* LEFT SIDEBAR */}
-
         {sidebarOpen && (
-
           <aside className="sidebar">
+            <div className="sidebar-brand">
+              <div className="brand">
+                <NexusLogo size={43} />
 
-            <div className="section-label">
-              WORKSPACE
-            </div>
-
-            <button
-              className="new-chat"
-              onClick={startNewChat}
-              disabled={busy}
-            >
-              <Plus size={19} />
-              New Conversation
-            </button>
-
-            {/* UPLOAD SECTION */}
-
-            <div className="upload-section">
-
-              <h3>
-                <UploadCloud size={17} />
-                Upload Documents
-              </h3>
-
-              <label
-                className={`upload-box ${
-                  dragging ? 'dragging' : ''
-                }`}
-
-                onDragOver={event => {
-                  event.preventDefault()
-                  if (!busy) setDragging(true)
-                }}
-
-                onDragLeave={() => setDragging(false)}
-
-                onDrop={event => {
-                  event.preventDefault()
-                  setDragging(false)
-
-                  if (!busy) {
-                    selectFiles(event.dataTransfer.files)
-                  }
-                }}
-              >
-
-                <div className="upload-icon">
-                  <UploadCloud size={27} />
+                <div>
+                  <h2>DocuNexus <span>AI</span></h2>
+                  <p>Intelligence Studio</p>
                 </div>
-
-                <strong>Drop your PDFs here</strong>
-
-                <small>or click to browse files</small>
-
-                <span className="file-limit">
-                  PDF · Maximum 10 MB per file
-                </span>
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  multiple
-                  disabled={busy}
-                  onChange={event =>
-                    selectFiles(event.target.files)
-                  }
-                />
-
-              </label>
-
-              {files.map((file, index) => (
-
-                <div className="file-item" key={index}>
-
-                  <FileText size={17} />
-
-                  <span>{file.name}</span>
-
-                  <button
-                    className="remove-file"
-                    aria-label={`Remove ${file.name}`}
-                    disabled={busy}
-                    onClick={() => removeFile(index)}
-                  >
-                    <X size={15} />
-                  </button>
-
-                </div>
-
-              ))}
+              </div>
 
               <button
-                className="upload-button"
-                disabled={!files.length || busy}
-                onClick={uploadDocuments}
+                type="button"
+                className="sidebar-toggle"
+                aria-label="Collapse sidebar"
+                onClick={() => setSidebarOpen(false)}
               >
-
-                {uploading
-                  ? <LoaderCircle className="spin" size={17} />
-                  : <UploadCloud size={17} />}
-
-                {uploading
-                  ? 'Processing Documents...'
-                  : `Upload ${files.length || ''} Documents`}
-
+                <PanelLeftClose size={19} />
               </button>
-
             </div>
 
-            {/* DOCUMENT LIBRARY */}
+            <div className="sidebar-scroll">
+              <div className="section-label">WORKSPACE</div>
 
-            <div className="documents-section">
-
-              <div className="section-heading">
-
-                <h3>
-                  <Files size={17} />
-                  Document Library
-                </h3>
-
-                <span className="count-badge">
-                  {documents.length}
-                </span>
-
+              <nav className="workspace-nav">
                 <button
-                  className="refresh-button"
-                  title="Refresh documents"
-                  aria-label="Refresh documents"
-                  disabled={busy}
-                  onClick={loadDocuments}
-                >
-                  <RefreshCw size={15} />
-                </button>
-
-              </div>
-
-              <div className="document-controls">
-
-                <button
-                  className={`mode-button ${
-                    mode === 'auto' ? 'active' : ''
+                  type="button"
+                  className={`nav-item ${
+                    activePage === 'chat' ? 'active' : ''
                   }`}
                   disabled={busy}
-                  onClick={() => changeMode('auto')}
+                  onClick={startNewChat}
+                  title="Start a fresh conversation"
                 >
-                  <Sparkles size={14} />
-                  Auto Select
+                  <Sparkles size={19} />
+                  <span>AI Studio</span>
                 </button>
 
                 <button
-                  className={`mode-button ${
-                    mode === 'all' ? 'active' : ''
-                  }`}
-                  disabled={busy}
-                  onClick={() => changeMode('all')}
+                  type="button"
+                  className="nav-item"
+                  onClick={() => searchRef.current?.focus()}
                 >
-                  <Files size={14} />
-                  All PDFs
+                  <Search size={19} />
+                  <span>Search Chats</span>
                 </button>
 
-              </div>
+                <button
+                  type="button"
+                  className={`nav-item ${
+                    activePage === 'repository' ? 'active' : ''
+                  }`}
+                  disabled={busy}
+                  onClick={openKnowledgeRepository}
+                >
+                  <Database size={19} />
+                  <span>Knowledge Repository</span>
+                </button>
+              </nav>
 
-              <div className="search-wrapper">
+              <section className="chat-history-section">
+                <div className="history-heading">
+                  <h3>RECENT CONVERSATIONS</h3>
 
-                <Search size={17} />
+                  <button
+                    type="button"
+                    className="refresh-button"
+                    aria-label="Refresh conversations"
+                    title="Refresh conversations"
+                    disabled={busy || historyLoading}
+                    onClick={loadConversations}
+                  >
+                    <RefreshCw
+                      size={14}
+                      className={historyLoading ? 'spin' : ''}
+                    />
+                  </button>
+                </div>
 
-                <input
-                  className="document-search"
-                  placeholder="Search documents..."
-                  value={documentSearch}
-                  onChange={event =>
-                    setDocumentSearch(event.target.value)
-                  }
-                />
+                <div className="search-wrapper">
+                  <Search size={15} />
 
-              </div>
+                  <input
+                    ref={searchRef}
+                    className="document-search"
+                    placeholder="Find a conversation"
+                    aria-label="Search conversations"
+                    value={chatSearch}
+                    onChange={event =>
+                      setChatSearch(event.target.value)
+                    }
+                  />
+                </div>
 
-              <p className="selection-info">
-
-                {mode === 'auto'
-                  ? 'Latest PDF or filename-based selection'
-                  : mode === 'all'
-                  ? 'All documents included'
-                  : `${selectedDocuments.length} documents selected`}
-
-              </p>
-
-              <div className="document-list">
-
-                {!filteredDocuments.length && (
-                  <p className="empty-text">
-                    No documents found.
+                {historyError && (
+                  <p className="history-error" role="alert">
+                    {historyError}
                   </p>
                 )}
 
-                {filteredDocuments.map(doc => {
-
-                  const isSelected =
-                    mode === 'all' ||
-                    (
-                      mode === 'selected' &&
-                      selectedDocuments.includes(doc.document_id)
-                    )
-
-                  return (
-
-                    <label
-                      className={`document-card ${
-                        isSelected ? 'selected-document' : ''
-                      }`}
-                      key={doc.document_id}
-                    >
-
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        disabled={busy}
-                        onChange={() =>
-                          toggleDocument(doc.document_id)
-                        }
-                      />
-
-                      <div className="pdf-icon">
-                        <FileText size={20} />
-                      </div>
-
-                      <div className="document-details">
-
-                        <strong title={cleanFilename(doc.filename)}>
-                          {cleanFilename(doc.filename)}
-                        </strong>
-
-                        <small>
-                          {doc.total_chunks} stored chunks
-                        </small>
-
-                        {doc.document_id ===
-                          documents[0]?.document_id && (
-
-                          <span className="latest-badge">
-                            Latest PDF
-                          </span>
-
-                        )}
-
-                      </div>
-
-                    </label>
-
-                  )
-                })}
-
-              </div>
-
-            </div>
-
-            <div className="sidebar-footer">
-
-              <span className="mini-logo">
-                <Layers size={20} />
-              </span>
-
-              <div>
-                <strong>DocuNexus AI</strong>
-                <small>Intelligent Document Workspace</small>
-              </div>
-
-            </div>
-
-          </aside>
-
-        )}
-
-        {/* CENTER CHAT PANEL */}
-
-        <main className="main-content">
-
-          <header className="chat-header">
-
-            <div className="chat-header-title">
-
-              <div className="assistant-icon">
-                <Bot size={24} />
-              </div>
-
-              <div>
-                <h2>AI Document Assistant</h2>
-                <p>Explore knowledge across your documents</p>
-              </div>
-
-            </div>
-
-            <span className="model-badge">
-              <Sparkles size={15} />
-              Gemini AI
-            </span>
-
-          </header>
-
-          <div className="context-bar">
-
-            <span className="context-dot" />
-
-            Search Context:
-
-            <strong>{modeLabel}</strong>
-
-          </div>
-
-          <div
-            className="chat-container"
-            ref={chatContainerRef}
-          >
-
-            {/* WELCOME SCREEN */}
-
-            {!messages.length && (
-
-              <div className="welcome">
-
-                <div className="welcome-hero">
-
-                  <div className="welcome-tag">
-                    <Sparkles size={14} />
-                    INTELLIGENT DOCUMENT WORKSPACE
-                  </div>
-
-                  <div className="welcome-logo">
-                    <Layers size={34} />
-                  </div>
-
-                  <h1>
-                    Knowledge beyond
-                    <br />
-                    <span>documents.</span>
-                  </h1>
-
-                  <p>
-                    Upload, analyze and discover meaningful
-                    information across your PDFs with AI-powered
-                    document intelligence.
-                  </p>
-
-                  <div className="hero-features">
-
-                    <span>
-                      <Database size={14} />
-                      Vector Search
-                    </span>
-
-                    <span>
-                      <Zap size={14} />
-                      Semantic Cache
-                    </span>
-
-                    <span>
-                      <Bot size={14} />
-                      RAG Powered
-                    </span>
-
-                  </div>
-
-                </div>
-
-                <div className="quick-actions-heading">
-                  <Sparkles size={17} />
-                  Quick Actions
-                </div>
-
-                <div className="suggestions">
-
-                  {suggestions.map(item => {
-
-                    const Icon = item.icon
-
-                    return (
-
-                      <button
-                        className="suggestion-card"
-                        key={item.title}
-                        disabled={busy}
-                        onClick={() => {
-
-                          if (item.title === 'Compare Documents') {
-                            changeMode('all')
-                          }
-
-                          setQuestion(item.prompt)
-                          questionRef.current?.focus()
-
-                        }}
-                      >
-
-                        <div className="suggestion-icon">
-                          <Icon size={23} />
-                        </div>
-
-                        <strong>{item.title}</strong>
-
-                        <small>{item.description}</small>
-
-                        <span className="suggestion-arrow">
-                          <ArrowUpRight size={18} />
-                        </span>
-
-                      </button>
-
-                    )
-                  })}
-
-                </div>
-
-              </div>
-
-            )}
-
-            {/* CHAT MESSAGES */}
-
-            {messages.map((message, index) => (
-
-              <div
-                className={`message ${message.role}`}
-                key={index}
-              >
-
-                <div className="avatar">
-
-                  {message.role === 'user'
-                    ? <User size={19} />
-                    : <Bot size={21} />}
-
-                </div>
-
-                <div className="message-content">
-
-                  <div className="message-heading">
-
-                    <strong>
-                      {message.role === 'user'
-                        ? 'You'
-                        : 'DocuNexus AI'}
-                    </strong>
-
-                    {message.role === 'assistant' &&
-                      (
-                        message.cached ||
-                        message.responseType === 'rag'
-                      ) && (
-
-                      <span className={
-                        message.cached
-                          ? 'cache-badge'
-                          : 'rag-badge'
-                      }>
-
-                        {message.cached
-                          ? <Zap size={13} />
-                          : <Sparkles size={13} />}
-
-                        {message.cached
-                          ? 'Cache Hit'
-                          : 'RAG Response'}
-
-                      </span>
-
+                <div className="conversation-list">
+                  {historyLoading && !conversations.length && (
+                    <p className="history-empty">
+                      Loading conversations...
+                    </p>
+                  )}
+
+                  {!historyLoading &&
+                    !filteredConversations.length && (
+                      <p className="history-empty">
+                        {chatSearch
+                          ? 'No matching conversations.'
+                          : 'Your conversations will appear here.'}
+                      </p>
                     )}
 
-                  </div>
-
-                  <div className="answer-text">
-
-                    {message.role === 'assistant' ? (
-
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                      >
-                        {message.content}
-                      </ReactMarkdown>
-
-                    ) : message.content}
-
-                  </div>
-
-                  {/* REFERENCED SOURCES */}
-
-                  {message.sources?.length > 0 && (
-
-                    <div className="sources">
-
-                      <h4>
-                        <FileText size={16} />
-                        Referenced Sources
-                      </h4>
-
-                      {message.sources.map((source, i) => (
-
-                        <div className="source-card" key={i}>
-
-                          <div className="source-icon">
-                            <FileText size={19} />
-                          </div>
-
-                          <div>
-
-                            <strong>
-                              {cleanFilename(source.filename)}
-                            </strong>
-
-                            <small>
-                              Chunk {source.chunk_id}
-
-                              {source.score != null &&
-                                ` · Similarity: ${Number(
-                                  source.score
-                                ).toFixed(3)}`}
-                            </small>
-
-                          </div>
-
-                        </div>
-
-                      ))}
-
-                    </div>
-
-                  )}
-
-                  {message.role === 'assistant' && (
-
-                    <div className="message-actions">
-
+                  {filteredConversations.map(chat => (
+                    <div
+                      key={chat.conversation_id}
+                      className={`conversation-item ${
+                        conversationId === chat.conversation_id
+                          ? 'active-conversation'
+                          : ''
+                      }`}
+                    >
                       <button
-                        className="copy-button"
+                        type="button"
+                        className="conversation-open"
+                        disabled={busy}
+                        title={chat.title}
                         onClick={() =>
-                          copyAnswer(message.content, index)
+                          openConversation(chat.conversation_id)
                         }
                       >
+                        <MessageSquare size={16} />
 
-                        {copiedIndex === index
-                          ? <Check size={15} />
-                          : <Copy size={15} />}
-
-                        {copiedIndex === index
-                          ? 'Copied'
-                          : 'Copy answer'}
-
+                        <span>
+                          {chat.title || 'Untitled conversation'}
+                        </span>
                       </button>
 
-                    </div>
+                      <div className="conversation-actions">
+                        <button
+                          type="button"
+                          className="conversation-menu-button"
+                          aria-label={`Actions for ${chat.title}`}
+                          aria-expanded={
+                            openMenu === chat.conversation_id
+                          }
+                          disabled={busy}
+                          onClick={() =>
+                            setOpenMenu(previous =>
+                              previous === chat.conversation_id
+                                ? null
+                                : chat.conversation_id
+                            )
+                          }
+                        >
+                          <MoreHorizontal size={17} />
+                        </button>
 
+                        {openMenu === chat.conversation_id && (
+                          <div className="conversation-menu">
+                            <button
+                              type="button"
+                              onClick={() => renameConversation(chat)}
+                            >
+                              <Pencil size={14} />
+                              Rename
+                            </button>
+
+                            <button
+                              type="button"
+                              className="delete-action"
+                              onClick={() => deleteConversation(chat)}
+                            >
+                              <Trash2 size={14} />
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            <div className="sidebar-bottom">
+              <button
+                type="button"
+                className="nav-item theme-toggle"
+                onClick={onThemeChange}
+              >
+                {theme === 'dark'
+                  ? <Sun size={18} />
+                  : <Moon size={18} />}
+
+                <span>
+                  {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                </span>
+              </button>
+
+              <div className="sidebar-footer">
+                <span className="mini-logo">
+                  {(user?.name || 'U').charAt(0).toUpperCase()}
+                </span>
+
+                <div className="profile-details">
+                  <strong>{user?.name || 'User'}</strong>
+
+                  <small title={user?.email}>
+                    {user?.email || 'Personal workspace'}
+                  </small>
+                </div>
+
+                <button
+                  type="button"
+                  className="logout-button"
+                  title="Sign out"
+                  aria-label="Sign out"
+                  onClick={onLogout}
+                >
+                  <LogOut size={19} />
+                </button>
+              </div>
+            </div>
+          </aside>
+        )}
+
+        <div className="workspace-content">
+          <header className="topbar">
+            <div className="topbar-left">
+              {!sidebarOpen && (
+                <button
+                  type="button"
+                  className="sidebar-toggle"
+                  aria-label="Expand sidebar"
+                  onClick={() => setSidebarOpen(true)}
+                >
+                  <PanelLeftOpen size={21} />
+                </button>
+              )}
+
+              <div className="page-heading">
+                <h2>
+                  {activePage === 'repository'
+                    ? 'Knowledge Repository'
+                    : conversationTitle || 'Intelligence Studio'}
+                </h2>
+
+                <p>
+                  {activePage === 'repository'
+                    ? 'Manage and explore your documents'
+                    : 'Your personal knowledge workspace'}
+                </p>
+              </div>
+            </div>
+
+            <div className="topbar-right">
+              <div className="connection-status">
+                <span className={`status-dot ${
+                  connected === true
+                    ? 'online'
+                    : connected === false
+                      ? 'offline'
+                      : 'pending'
+                }`} />
+
+                <span>
+                  {connected === true
+                    ? 'Connected'
+                    : connected === false
+                      ? 'Offline'
+                      : 'Connecting'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                className="repository-shortcut"
+                disabled={busy}
+                onClick={openKnowledgeRepository}
+                title="Open knowledge repository"
+              >
+                <Files size={17} />
+                <span>{documents.length} PDFs</span>
+              </button>
+
+              <span
+                className="profile-avatar"
+                title={user?.email}
+              >
+                {(user?.name || 'U').charAt(0).toUpperCase()}
+              </span>
+            </div>
+          </header>
+
+          {activePage === 'repository' ? (
+            <KnowledgeRepository
+              token={token}
+              onLogout={onLogout}
+              onBack={openChat}
+            />
+          ) : (
+            <main className="main-content">
+              <div
+                className="chat-container"
+                ref={chatContainerRef}
+              >
+                {!messages.length && (
+                  <WelcomeScreen
+                    user={user}
+                    busy={busy}
+                    onSuggestion={applySuggestion}
+                  />
+                )}
+
+                {messages.map((message, index) => (
+                  <ChatMessage
+                    key={message.id || index}
+                    message={message}
+                    copied={copiedIndex === index}
+                    onCopy={() =>
+                      copyAnswer(message.content, index)
+                    }
+                  />
+                ))}
+
+                {loading && (
+                  <div className="loading-message" role="status">
+                    <LoaderCircle size={18} className="spin" />
+                    Analyzing your documents...
+                  </div>
+                )}
+
+                {error && (
+                  <div className="error-message" role="alert">
+                    <AlertCircle size={19} />
+                    <span>{error}</span>
+
+                    <button
+                      type="button"
+                      aria-label="Dismiss error"
+                      onClick={() => setError('')}
+                    >
+                      <X size={17} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="input-area">
+                <form
+                  className={`chat-input ${
+                    dragging ? 'dragging' : ''
+                  }`}
+                  onSubmit={sendMessage}
+                  onDragOver={event => {
+                    event.preventDefault()
+                    if (!busy) setDragging(true)
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={event => {
+                    event.preventDefault()
+                    setDragging(false)
+                    selectFiles(event.dataTransfer.files)
+                  }}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    multiple
+                    hidden
+                    disabled={busy}
+                    onChange={event =>
+                      selectFiles(event.target.files)
+                    }
+                  />
+
+                  {files.length > 0 && (
+                    <div className="attachment-section">
+                      <div className="attachment-list">
+                        {files.map((file, index) => (
+                          <div
+                            className="file-item"
+                            key={`${file.name}-${index}`}
+                          >
+                            <FileText size={17} />
+
+                            <span title={file.name}>
+                              {file.name}
+                            </span>
+
+                            <button
+                              type="button"
+                              className="remove-file"
+                              disabled={busy}
+                              aria-label={`Remove ${file.name}`}
+                              onClick={() => removeFile(index)}
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        className="upload-button"
+                        disabled={busy}
+                        onClick={uploadDocuments}
+                      >
+                        {uploading
+                          ? <LoaderCircle size={16} className="spin" />
+                          : <UploadCloud size={16} />}
+
+                        {uploading
+                          ? 'Processing PDFs...'
+                          : `Upload ${files.length} PDF(s)`}
+                      </button>
+                    </div>
                   )}
 
+                  <textarea
+                    ref={questionRef}
+                    placeholder="Ask your knowledge base anything..."
+                    value={question}
+                    maxLength={4000}
+                    rows={2}
+                    disabled={busy}
+                    onChange={event =>
+                      setQuestion(event.target.value)
+                    }
+                    onKeyDown={event => {
+                      if (
+                        event.key === 'Enter' &&
+                        !event.shiftKey &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault()
+                        sendMessage(event)
+                      }
+                    }}
+                  />
+
+                  <div className="input-toolbar">
+                    <div className="composer-tools">
+                      <button
+                        type="button"
+                        className="attachment-button"
+                        title="Attach PDFs, up to 10 MB each"
+                        aria-label="Attach PDF documents"
+                        disabled={busy}
+                        onClick={() =>
+                          fileInputRef.current?.click()
+                        }
+                      >
+                        <Paperclip size={20} />
+                      </button>
+
+                      <div className="context-selector">
+                        <button
+                          type="button"
+                          className="input-context"
+                          title={activeDocumentNames.join(', ')}
+                          aria-expanded={contextOpen}
+                          disabled={busy}
+                          onClick={() =>
+                            setContextOpen(previous => !previous)
+                          }
+                        >
+                          <Files size={16} />
+                          {modeLabel}
+                          <ChevronDown size={14} />
+                        </button>
+
+                        {contextOpen && (
+                          <div className="context-popover">
+                            <div className="context-heading">
+                              <strong>Document context</strong>
+
+                              <button
+                                type="button"
+                                aria-label="Close document context"
+                                onClick={() => setContextOpen(false)}
+                              >
+                                <X size={16} />
+                              </button>
+                            </div>
+
+                            <div className="document-controls">
+                              <button
+                                type="button"
+                                className={`mode-button ${
+                                  mode === 'auto' ? 'active' : ''
+                                }`}
+                                onClick={() => changeMode('auto')}
+                              >
+                                <Sparkles size={14} />
+                                Auto
+                              </button>
+
+                              <button
+                                type="button"
+                                className={`mode-button ${
+                                  mode === 'all' ? 'active' : ''
+                                }`}
+                                onClick={() => changeMode('all')}
+                              >
+                                <Files size={14} />
+                                All PDFs
+                              </button>
+                            </div>
+
+                            <div className="search-wrapper">
+                              <Search size={15} />
+
+                              <input
+                                className="document-search"
+                                placeholder="Find a document"
+                                aria-label="Search documents"
+                                value={documentSearch}
+                                onChange={event =>
+                                  setDocumentSearch(event.target.value)
+                                }
+                              />
+                            </div>
+
+                            <div className="document-list">
+                              {!filteredDocuments.length && (
+                                <p className="empty-text">
+                                  No documents found.
+                                </p>
+                              )}
+
+                              {filteredDocuments.map(doc => (
+                                <label
+                                  className="document-card"
+                                  key={doc.document_id}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={
+                                      mode === 'all' ||
+                                      (
+                                        mode === 'selected' &&
+                                        selectedDocuments.includes(
+                                          doc.document_id
+                                        )
+                                      )
+                                    }
+                                    disabled={busy}
+                                    onChange={() =>
+                                      toggleDocument(doc.document_id)
+                                    }
+                                  />
+
+                                  <FileText size={18} />
+
+                                  <div className="document-details">
+                                    <strong
+                                      title={cleanFilename(doc.filename)}
+                                    >
+                                      {cleanFilename(doc.filename)}
+                                    </strong>
+
+                                    <small>
+                                      {doc.total_chunks} chunks
+                                    </small>
+
+                                    {activeDocumentIds.includes(
+                                      doc.document_id
+                                    ) && (
+                                      <span className="latest-badge">
+                                        Active context
+                                      </span>
+                                    )}
+                                  </div>
+                                </label>
+                              ))}
+                            </div>
+
+                            <button
+                              type="button"
+                              className="context-done"
+                              onClick={() => setContextOpen(false)}
+                            >
+                              Done
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="composer-right">
+                      <span className="model-badge">
+                        <Sparkles size={14} />
+                        Gemini AI
+                      </span>
+
+                      <button
+                        type="submit"
+                        className="send-button"
+                        aria-label="Send message"
+                        disabled={
+                          busy ||
+                          !question.trim() ||
+                          files.length > 0
+                        }
+                      >
+                        {loading
+                          ? <LoaderCircle size={20} className="spin" />
+                          : <ArrowUp size={21} />}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+
+                <div className="composer-footer">
+                  <span>
+                    {documents.length} documents · {totalChunks} chunks
+                  </span>
+
+                  <span>
+                    Powered by Gemini AI
+                  </span>
                 </div>
-
               </div>
-
-            ))}
-
-            {/* LOADING */}
-
-            {loading && (
-
-              <div className="loading-message">
-
-                <div className="thinking-dots">
-                  <span />
-                  <span />
-                  <span />
-                </div>
-
-                Analyzing your documents...
-
-              </div>
-
-            )}
-
-            {/* ERROR MESSAGE */}
-
-            {error && (
-
-              <div className="error-message">
-
-                <AlertCircle size={19} />
-
-                <span>{error}</span>
-
-                <button
-                  aria-label="Dismiss error"
-                  onClick={() => setError('')}
-                >
-                  <X size={17} />
-                </button>
-
-              </div>
-
-            )}
-
-          </div>
-
-          {/* CHAT INPUT */}
-
-          <div className="input-area">
-
-            <form
-              className="chat-input"
-              onSubmit={sendMessage}
-            >
-
-              <textarea
-                ref={questionRef}
-                placeholder="Ask anything about your documents..."
-                value={question}
-                maxLength={4000}
-                rows={2}
-                disabled={loading}
-                onChange={event =>
-                  setQuestion(event.target.value)
-                }
-                onKeyDown={event => {
-
-                  if (
-                    event.key === 'Enter' &&
-                    !event.shiftKey &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    event.preventDefault()
-                    sendMessage(event)
-                  }
-
-                }}
-              />
-
-              <div className="input-toolbar">
-
-                <span className="input-context">
-                  <Files size={16} />
-                  {modeLabel}
-                </span>
-
-                <button
-                  type="submit"
-                  disabled={busy || !question.trim()}
-                >
-
-                  {loading
-                    ? <LoaderCircle className="spin" size={18} />
-                    : <ArrowUp size={18} />}
-
-                  {loading ? 'Thinking...' : 'Send'}
-
-                </button>
-
-              </div>
-
-            </form>
-
-            <p className="footer-text">
-              Powered by Gemini AI · Vector Search · Semantic Caching
-            </p>
-
-          </div>
-
-        </main>
-
-        {/* RIGHT ANALYTICS PANEL */}
-
-        <aside className="insights-panel">
-
-          <div className="insights-heading">
-
-            <div className="insights-title">
-              <Activity size={21} />
-              <h3>AI Insights</h3>
-            </div>
-
-            <p>Workspace analytics</p>
-
-          </div>
-
-          <div className="stat-card">
-
-            <div className="stat-top">
-
-              <span>Total Documents</span>
-
-              <span className="stat-icon">
-                <Files size={20} />
-              </span>
-
-            </div>
-
-            <h2>{documents.length}</h2>
-
-            <small>Stored PDF documents</small>
-
-          </div>
-
-          <div className="stat-card">
-
-            <div className="stat-top">
-
-              <span>Document Chunks</span>
-
-              <span className="stat-icon">
-                <Database size={20} />
-              </span>
-
-            </div>
-
-            <h2>{totalChunks}</h2>
-
-            <small>Chunks in document metadata</small>
-
-          </div>
-
-          {/* SEMANTIC CACHE CHART */}
-
-          <div className="analytics-card">
-
-            <div className="section-heading">
-
-              <h3>Semantic Cache</h3>
-
-              <span className="cache-symbol">
-                <Zap size={19} />
-              </span>
-
-            </div>
-
-            <div className="cache-chart">
-
-              <ResponsiveContainer width="100%" height={155}>
-
-                <PieChart>
-
-                  <Pie
-                    data={chartData}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={48}
-                    outerRadius={65}
-                    startAngle={90}
-                    endAngle={-270}
-                    stroke="none"
-                  >
-
-                    {chartData.map((entry, index) => (
-
-                      <Cell
-                        key={entry.name}
-                        fill={chartColors[index]}
-                      />
-
-                    ))}
-
-                  </Pie>
-
-                </PieChart>
-
-              </ResponsiveContainer>
-
-              <div className="chart-center">
-
-                <strong>{cacheRate}%</strong>
-
-                <small>Hit Rate</small>
-
-              </div>
-
-            </div>
-
-            <p>Current conversation efficiency</p>
-
-            <div className="analytics-row">
-
-              <span>
-                <span className="legend-dot cache-dot" />
-                Cache Hits
-              </span>
-
-              <strong className="green-text">
-                {cacheHits}
-              </strong>
-
-            </div>
-
-            <div className="analytics-row">
-
-              <span>
-                <span className="legend-dot rag-dot" />
-                RAG Responses
-              </span>
-
-              <strong>{ragResponses}</strong>
-
-            </div>
-
-            <div className="analytics-row">
-
-              <span>Total Responses</span>
-
-              <strong>{totalResponses}</strong>
-
-            </div>
-
-          </div>
-
-          {/* TECHNOLOGY STACK */}
-
-          <div className="system-card">
-
-            <h3>Technology Stack</h3>
-
-            {[
-              [Sparkles, 'Gemini AI', 'Language Model'],
-              [Database, 'MongoDB Atlas', 'Database'],
-              [Search, 'Vector Search', 'Retrieval'],
-              [Server, 'FastAPI', 'Backend'],
-              [Code2, 'React', 'Frontend'],
-              [Cpu, 'Semantic Cache', 'Response Optimization']
-            ].map(([Icon, name, description]) => (
-
-              <div className="technology-row" key={name}>
-
-                <span className="technology-icon">
-                  <Icon size={17} />
-                </span>
-
-                <div>
-
-                  <strong>{name}</strong>
-
-                  <small>{description}</small>
-
-                </div>
-
-              </div>
-
-            ))}
-
-          </div>
-
-          {/* LATEST RESPONSE */}
-
-          <div className="recent-sources">
-
-            <h3>Latest Response</h3>
-
-            {!latestResponse && (
-
-              <p className="empty-text">
-                Ask a question to view response details.
-              </p>
-
-            )}
-
-            {latestResponse && (
-
-              <>
-
-                <div className="analytics-row">
-
-                  <span>Response Type</span>
-
-                  <strong>
-
-                    {latestResponse.cached
-                      ? 'Cache'
-                      : latestResponse.responseType === 'rag'
-                      ? 'RAG'
-                      : 'Other'}
-
-                  </strong>
-
-                </div>
-
-                <div className="analytics-row">
-
-                  <span>Retrieved Chunks</span>
-
-                  <strong>
-                    {latestResponse.sources.length}
-                  </strong>
-
-                </div>
-
-              </>
-
-            )}
-
-          </div>
-
-        </aside>
-
+            </main>
+          )}
+        </div>
       </div>
-
     </div>
+  )
+}
 
+function App() {
+  const [session, setSession] = useState(null)
+
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('docunexus-theme') === 'dark'
+        ? 'dark'
+        : 'light'
+    } catch {
+      return 'light'
+    }
+  })
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+
+    try {
+      localStorage.setItem('docunexus-theme', theme)
+    } catch {
+      // Theme remains available for the current session.
+    }
+  }, [theme])
+
+  const handleLogin = (token, user) => {
+    if (token && user) {
+      setSession({ token, user })
+    }
+  }
+
+  const handleLogout = () => {
+    setSession(null)
+  }
+
+  const toggleTheme = () => {
+    setTheme(previous =>
+      previous === 'dark' ? 'light' : 'dark'
+    )
+  }
+
+  if (!session) {
+    return <Login onLogin={handleLogin} />
+  }
+
+  return (
+    <Dashboard
+      key={session.user.id}
+      token={session.token}
+      user={session.user}
+      onLogout={handleLogout}
+      theme={theme}
+      onThemeChange={toggleTheme}
+    />
   )
 }
 

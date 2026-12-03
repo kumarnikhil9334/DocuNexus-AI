@@ -8,9 +8,18 @@ client = MongoClient(
 
 db = client[MONGODB_DATABASE]
 
+
+# Existing collections
 documents_collection = db["documents"]
 chunks_collection = db["document_chunks"]
 cache_collection = db["semantic_cache"]
+
+
+# New collections for DocuNexus AI 2.0
+users_collection = db["users"]
+conversations_collection = db["conversations"]
+messages_collection = db["messages"]
+search_history_collection = db["search_history"]
 
 
 def test_connection():

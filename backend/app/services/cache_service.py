@@ -1,11 +1,14 @@
 from math import sqrt
 from datetime import datetime, timezone
 
+from bson import ObjectId
+
 from app.database.mongodb import cache_collection
 from app.config import GEMINI_MODEL, GEMINI_EMBEDDING_MODEL
 
 
 SIMILARITY_THRESHOLD = 0.90
+
 
 # Calculate cosine similarity
 def cosine_similarity(vector1, vector2):
@@ -26,13 +29,22 @@ def cosine_similarity(vector1, vector2):
     return dot_product / (norm1 * norm2)
 
 
-# Search for similar cached questions
-def find_cached_answer(question_embedding, document_scope):
+# Search authenticated user's cached answers
+def find_cached_answer(
+    question_embedding,
+    document_scope,
+    *,
+    user_id: str
+):
+
+    if not ObjectId.is_valid(user_id):
+        raise ValueError("Invalid user ID")
 
     best_match = None
     best_score = 0.0
 
     cached_records = cache_collection.find({
+        "user_id": user_id,
         "document_scope": document_scope,
         "llm_model": GEMINI_MODEL,
         "embedding_model": GEMINI_EMBEDDING_MODEL
@@ -45,7 +57,10 @@ def find_cached_answer(question_embedding, document_scope):
             record["embedding"]
         )
 
-        if score >= SIMILARITY_THRESHOLD and score > best_score:
+        if (
+            score >= SIMILARITY_THRESHOLD
+            and score > best_score
+        ):
             best_score = score
             best_match = record
 
@@ -60,16 +75,22 @@ def find_cached_answer(question_embedding, document_scope):
     return None
 
 
-# Save newly generated answer
+# Save newly generated answer with user ownership
 def save_to_cache(
     question,
     question_embedding,
     answer,
     sources,
-    document_scope
+    document_scope,
+    *,
+    user_id: str
 ):
 
+    if not ObjectId.is_valid(user_id):
+        raise ValueError("Invalid user ID")
+
     cache_collection.insert_one({
+        "user_id": user_id,
         "question": question,
         "embedding": question_embedding,
         "answer": answer,
