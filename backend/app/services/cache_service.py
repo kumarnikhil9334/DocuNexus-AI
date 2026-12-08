@@ -1,81 +1,97 @@
-from math import sqrt
+import logging
 from datetime import datetime, timezone
 
 from bson import ObjectId
 
-from app.database.mongodb import cache_collection
-from app.config import GEMINI_MODEL, GEMINI_EMBEDDING_MODEL
+from app.config import (
+    GROQ_MODEL,
+    PINECONE_EMBEDDING_MODEL,
+    PINECONE_DIMENSION
+)
 
+from app.database.mongodb import cache_collection
+
+from app.database.pinecone_db import (
+    get_namespace,
+    search_vectors,
+    upsert_vectors,
+    delete_vectors
+)
+
+
+logger = logging.getLogger(__name__)
 
 SIMILARITY_THRESHOLD = 0.90
 
 
-# Calculate cosine similarity
-def cosine_similarity(vector1, vector2):
-
-    if len(vector1) != len(vector2):
-        return 0.0
-
-    dot_product = sum(
-        a * b for a, b in zip(vector1, vector2)
-    )
-
-    norm1 = sqrt(sum(a * a for a in vector1))
-    norm2 = sqrt(sum(b * b for b in vector2))
-
-    if norm1 == 0 or norm2 == 0:
-        return 0.0
-
-    return dot_product / (norm1 * norm2)
-
-
-# Search authenticated user's cached answers
 def find_cached_answer(
     question_embedding,
     document_scope,
     *,
     user_id: str
 ):
-
     if not ObjectId.is_valid(user_id):
         raise ValueError("Invalid user ID")
 
-    best_match = None
-    best_score = 0.0
+    if len(question_embedding) != PINECONE_DIMENSION:
+        raise ValueError("Invalid embedding dimensions")
 
-    cached_records = cache_collection.find({
+    namespace = get_namespace(user_id, "semantic-cache")
+
+    cache_filter = {
         "user_id": user_id,
         "document_scope": document_scope,
-        "llm_model": GEMINI_MODEL,
-        "embedding_model": GEMINI_EMBEDDING_MODEL
-    })
+        "llm_provider": "groq",
+        "llm_model": GROQ_MODEL,
+        "embedding_provider": "pinecone",
+        "embedding_model": PINECONE_EMBEDDING_MODEL
+    }
 
-    for record in cached_records:
+    metadata_filter = {
+        key: {"$eq": value}
+        for key, value in cache_filter.items()
+    }
 
-        score = cosine_similarity(
-            question_embedding,
-            record["embedding"]
+    try:
+        matches = search_vectors(
+            query_vector=question_embedding,
+            namespace=namespace,
+            top_k=5,
+            metadata_filter=metadata_filter
         )
 
-        if (
-            score >= SIMILARITY_THRESHOLD
-            and score > best_score
-        ):
-            best_score = score
-            best_match = record
+        for match in matches:
+            score = match["score"]
 
-    if best_match:
-        return {
-            "answer": best_match["answer"],
-            "sources": best_match["sources"],
-            "cached": True,
-            "similarity_score": best_score
-        }
+            if score < SIMILARITY_THRESHOLD:
+                continue
+
+            cache_id = match["id"]
+
+            if not ObjectId.is_valid(cache_id):
+                continue
+
+            record = cache_collection.find_one({
+                "_id": ObjectId(cache_id),
+                **cache_filter
+            })
+
+            if record is None:
+                continue
+
+            return {
+                "answer": record["answer"],
+                "sources": record["sources"],
+                "cached": True,
+                "similarity_score": score
+            }
+
+    except Exception:
+        logger.exception("Semantic cache lookup failed")
 
     return None
 
 
-# Save newly generated answer with user ownership
 def save_to_cache(
     question,
     question_embedding,
@@ -85,18 +101,71 @@ def save_to_cache(
     *,
     user_id: str
 ):
-
     if not ObjectId.is_valid(user_id):
         raise ValueError("Invalid user ID")
 
-    cache_collection.insert_one({
+    if len(question_embedding) != PINECONE_DIMENSION:
+        raise ValueError("Invalid embedding dimensions")
+
+    if not answer or not sources:
+        return
+
+    cache_object_id = ObjectId()
+    cache_id = str(cache_object_id)
+
+    namespace = get_namespace(user_id, "semantic-cache")
+
+    metadata = {
         "user_id": user_id,
+        "document_scope": document_scope,
+        "llm_provider": "groq",
+        "llm_model": GROQ_MODEL,
+        "embedding_provider": "pinecone",
+        "embedding_model": PINECONE_EMBEDDING_MODEL
+    }
+
+    record = {
+        "_id": cache_object_id,
+        **metadata,
         "question": question,
-        "embedding": question_embedding,
         "answer": answer,
         "sources": sources,
-        "document_scope": document_scope,
-        "llm_model": GEMINI_MODEL,
-        "embedding_model": GEMINI_EMBEDDING_MODEL,
+        "vector_id": cache_id,
+        "embedding_dimensions": PINECONE_DIMENSION,
         "created_at": datetime.now(timezone.utc)
-    })
+    }
+
+    try:
+        cache_collection.insert_one(record)
+
+        result = upsert_vectors(
+            vectors=[
+                {
+                    "id": cache_id,
+                    "values": question_embedding,
+                    "metadata": metadata
+                }
+            ],
+            namespace=namespace
+        )
+
+        if result.get("upsertedCount") != 1:
+            raise RuntimeError("Cache vector storage failed")
+
+    except Exception:
+        logger.exception("Failed to save semantic cache")
+
+        try:
+            delete_vectors([cache_id], namespace)
+
+        except Exception:
+            logger.exception("Cache vector cleanup failed")
+
+        try:
+            cache_collection.delete_one({
+                "_id": cache_object_id,
+                "user_id": user_id
+            })
+
+        except Exception:
+            logger.exception("Cache record cleanup failed")

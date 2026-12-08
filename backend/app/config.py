@@ -1,26 +1,33 @@
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / ".env")
 
 
-# Gemini Configuration
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL")
-GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+GROQ_MODEL = os.getenv("GROQ_MODEL")
 
 
-# MongoDB Configuration
+PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
+PINECONE_EMBEDDING_MODEL = os.getenv("PINECONE_EMBEDDING_MODEL")
+PINECONE_INDEX_NAME = os.getenv("PINECONE_INDEX_NAME")
+PINECONE_INDEX_HOST = os.getenv("PINECONE_INDEX_HOST")
+PINECONE_DIMENSION = int(os.getenv("PINECONE_DIMENSION", "1024"))
+
+PINECONE_API_VERSION = "2026-07"
+PINECONE_VECTOR_API_VERSION = "2025-10"
+
+
 MONGODB_URI = os.getenv("MONGODB_URI")
 MONGODB_DATABASE = os.getenv("MONGODB_DATABASE")
 
 
-# JWT Authentication Configuration
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
-
 JWT_ALGORITHM = "HS256"
 
 ACCESS_TOKEN_EXPIRE_MINUTES = int(

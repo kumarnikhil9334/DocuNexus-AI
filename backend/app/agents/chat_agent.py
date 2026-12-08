@@ -1,7 +1,8 @@
-
 from hashlib import sha256
 
-from app.services.gemini_service import generate_embedding
+from app.config import PINECONE_EMBEDDING_MODEL
+
+from app.services.pinecone_embedding_service import generate_embedding
 from app.services.cache_service import (
     find_cached_answer,
     save_to_cache
@@ -16,7 +17,8 @@ def get_document_scope(
     user_id: str
 ):
     scope = "|".join(
-        [user_id] + sorted(set(document_ids))
+        [user_id, PINECONE_EMBEDDING_MODEL]
+        + sorted(set(document_ids))
     )
 
     return sha256(scope.encode("utf-8")).hexdigest()
@@ -71,7 +73,8 @@ def process_question(
         )
 
     question_embedding = generate_embedding(
-        retrieval_question
+        retrieval_question,
+        input_type="query"
     )
 
     if allow_cache and not conversation_context:

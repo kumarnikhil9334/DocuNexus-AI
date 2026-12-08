@@ -1,11 +1,18 @@
 from bson import ObjectId
 
+from app.config import PINECONE_EMBEDDING_MODEL
+
 from app.database.mongodb import (
     chunks_collection,
     documents_collection
 )
 
-from app.services.gemini_service import generate_embedding
+from app.database.pinecone_db import (
+    get_namespace,
+    search_vectors
+)
+
+from app.services.pinecone_embedding_service import generate_embedding
 
 
 def search_similar_chunks(
@@ -16,19 +23,19 @@ def search_similar_chunks(
     *,
     user_id: str
 ):
-
-    # Validate user ID
     if not ObjectId.is_valid(user_id):
         raise ValueError("Invalid user ID")
 
-    # Find documents owned by the current user
+    if limit < 1:
+        raise ValueError("Search limit must be positive")
+
     document_filter = {
-        "user_id": user_id
+        "user_id": user_id,
+        "embedding_provider": "pinecone",
+        "embedding_model": PINECONE_EMBEDDING_MODEL
     }
 
-    # Filter selected documents
     if document_ids is not None:
-
         if not document_ids:
             return []
 
@@ -45,7 +52,6 @@ def search_similar_chunks(
             "$in": valid_ids
         }
 
-    # Get authorized document IDs
     authorized_ids = [
         str(doc["_id"])
         for doc in documents_collection.find(
@@ -57,50 +63,76 @@ def search_similar_chunks(
     if not authorized_ids:
         return []
 
-    # Generate question embedding if required
     if query_vector is None:
-        query_vector = generate_embedding(question)
+        query_vector = generate_embedding(
+            question,
+            input_type="query"
+        )
 
-    # Vector search within authorized documents
-    vector_search = {
-        "index": "pdf_vector_index",
-        "path": "embedding",
-        "queryVector": query_vector,
-        "numCandidates": 100,
-        "limit": limit,
-        "filter": {
+    namespace = get_namespace(user_id, "pdf-chunks")
+
+    matches = search_vectors(
+        query_vector=query_vector,
+        namespace=namespace,
+        top_k=limit,
+        metadata_filter={
+            "user_id": {
+                "$eq": user_id
+            },
             "document_id": {
                 "$in": authorized_ids
             }
         }
-    }
+    )
 
-    pipeline = [
-        {
-            "$vectorSearch": vector_search
-        },
-        {
-            "$match": {
-                "user_id": user_id,
-                "document_id": {
-                    "$in": authorized_ids
-                }
-            }
-        },
-        {
-            "$project": {
-                "_id": 0,
-                "document_id": 1,
-                "filename": 1,
-                "chunk_id": 1,
-                "text": 1,
-                "score": {
-                    "$meta": "vectorSearchScore"
-                }
-            }
-        }
+    if not matches:
+        return []
+
+    vector_ids = [
+        match["id"]
+        for match in matches
     ]
 
-    return list(
-        chunks_collection.aggregate(pipeline)
+    chunk_records = chunks_collection.find(
+        {
+            "user_id": user_id,
+            "document_id": {
+                "$in": authorized_ids
+            },
+            "vector_id": {
+                "$in": vector_ids
+            },
+            "embedding_model": PINECONE_EMBEDDING_MODEL
+        },
+        {
+            "_id": 0,
+            "vector_id": 1,
+            "document_id": 1,
+            "filename": 1,
+            "chunk_id": 1,
+            "text": 1
+        }
     )
+
+    chunks_by_vector_id = {
+        chunk["vector_id"]: chunk
+        for chunk in chunk_records
+    }
+
+    results = []
+
+    for match in matches:
+        chunk = chunks_by_vector_id.get(match["id"])
+
+        if chunk is None:
+            continue
+
+        results.append({
+            "document_id": chunk["document_id"],
+            "filename": chunk["filename"],
+            "chunk_id": chunk["chunk_id"],
+            "text": chunk["text"],
+            "score": match["score"]
+        })
+
+    return results
