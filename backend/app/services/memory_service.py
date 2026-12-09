@@ -1,4 +1,6 @@
+
 import logging
+import re
 from datetime import datetime, timezone
 
 from bson import ObjectId
@@ -19,7 +21,37 @@ from app.services.pinecone_embedding_service import (
 logger = logging.getLogger(__name__)
 
 MEMORY_SIMILARITY_THRESHOLD = 0.65
+KEYWORD_MATCH_THRESHOLD = 0.60
 MAX_MEMORY_LENGTH = 2000
+
+STOP_WORDS = {
+    "a", "an", "the", "is", "am", "are",
+    "was", "were", "be", "been", "being",
+    "i", "me", "my", "you", "your",
+    "he", "she", "it", "they", "we",
+    "what", "which", "who", "when", "where",
+    "why", "how", "do", "does", "did",
+    "can", "could", "would", "should",
+    "have", "has", "had", "of", "to",
+    "in", "on", "at", "for", "with",
+    "and", "or", "that", "this",
+    "tell", "told", "ask", "asked",
+    "remember", "recall", "saved", "memory",
+    "memories", "please", "about",
+    "working", "currently",
+    "kya", "hai", "hain", "mera", "mere",
+    "meri", "maine", "mujhe", "tumhe",
+    "tum", "aap", "ka", "ki", "ke",
+    "yaad", "rakho", "rakhna", "bataya"
+}
+
+TOKEN_ALIASES = {
+    "naam": "name",
+    "names": "name",
+    "projects": "project",
+    "pasand": "preference",
+    "preferences": "preference"
+}
 
 
 def format_memory(memory: dict) -> dict:
@@ -28,6 +60,39 @@ def format_memory(memory: dict) -> dict:
         "content": memory["content"],
         "created_at": memory["created_at"]
     }
+
+
+def extract_keywords(text: str) -> set[str]:
+    words = re.findall(
+        r"\b\w+\b",
+        text.lower()
+    )
+
+    return {
+        TOKEN_ALIASES.get(word, word)
+        for word in words
+        if word not in STOP_WORDS
+        and len(word) > 1
+    }
+
+
+def calculate_keyword_score(
+    question_keywords: set[str],
+    content: str
+) -> float:
+    if not question_keywords:
+        return 0.0
+
+    content_keywords = extract_keywords(content)
+
+    common_keywords = (
+        question_keywords & content_keywords
+    )
+
+    if len(common_keywords) < 2:
+        return 0.0
+
+    return len(common_keywords) / len(question_keywords)
 
 
 def save_memory(user_id: str, content: str) -> dict:
@@ -126,6 +191,49 @@ def get_memories(user_id: str) -> list[dict]:
     ]
 
 
+def retrieve_keyword_memories(
+    user_id: str,
+    question: str,
+    limit: int
+) -> list[dict]:
+    question_keywords = extract_keywords(question)
+
+    if len(question_keywords) < 2:
+        return []
+
+    memories = memory_collection.find({
+        "user_id": user_id,
+        "embedding_model": PINECONE_EMBEDDING_MODEL
+    }).sort([
+        ("created_at", -1),
+        ("_id", -1)
+    ])
+
+    results = []
+
+    for memory in memories:
+        score = calculate_keyword_score(
+            question_keywords,
+            memory["content"]
+        )
+
+        if score < KEYWORD_MATCH_THRESHOLD:
+            continue
+
+        results.append({
+            **format_memory(memory),
+            "score": score,
+            "retrieval_method": "keyword"
+        })
+
+    results.sort(
+        key=lambda memory: memory["score"],
+        reverse=True
+    )
+
+    return results[:limit]
+
+
 def retrieve_memories(
     user_id: str,
     question: str,
@@ -134,16 +242,20 @@ def retrieve_memories(
     if not ObjectId.is_valid(user_id):
         raise ValueError("Invalid user ID")
 
-    if not question.strip():
+    question = question.strip()
+
+    if not question:
         return []
 
     limit = max(1, min(limit, 10))
 
+    memory_filter = {
+        "user_id": user_id,
+        "embedding_model": PINECONE_EMBEDDING_MODEL
+    }
+
     if not memory_collection.find_one(
-        {
-            "user_id": user_id,
-            "embedding_model": PINECONE_EMBEDDING_MODEL
-        },
+        memory_filter,
         {"_id": 1}
     ):
         return []
@@ -161,7 +273,7 @@ def retrieve_memories(
     matches = search_vectors(
         query_vector=query_vector,
         namespace=namespace,
-        top_k=limit,
+        top_k=min(limit * 3, 30),
         metadata_filter={
             "user_id": {"$eq": user_id},
             "embedding_model": {
@@ -170,7 +282,8 @@ def retrieve_memories(
         }
     )
 
-    memories = []
+    results = []
+    seen_ids = set()
 
     for match in matches:
         score = float(match.get("score", 0))
@@ -183,19 +296,50 @@ def retrieve_memories(
         if not ObjectId.is_valid(memory_id):
             continue
 
+        if memory_id in seen_ids:
+            continue
+
         memory = memory_collection.find_one({
             "_id": ObjectId(memory_id),
-            "user_id": user_id,
-            "embedding_model": PINECONE_EMBEDDING_MODEL
+            **memory_filter
         })
 
-        if memory:
-            memories.append({
-                **format_memory(memory),
-                "score": score
-            })
+        if not memory:
+            continue
 
-    return memories
+        results.append({
+            **format_memory(memory),
+            "score": score,
+            "retrieval_method": "semantic"
+        })
+
+        seen_ids.add(memory_id)
+
+    results.sort(
+        key=lambda memory: memory["score"],
+        reverse=True
+    )
+
+    if len(results) >= limit:
+        return results[:limit]
+
+    keyword_memories = retrieve_keyword_memories(
+        user_id=user_id,
+        question=question,
+        limit=limit
+    )
+
+    for memory in keyword_memories:
+        if memory["memory_id"] in seen_ids:
+            continue
+
+        results.append(memory)
+        seen_ids.add(memory["memory_id"])
+
+        if len(results) >= limit:
+            break
+
+    return results
 
 
 def delete_memory(

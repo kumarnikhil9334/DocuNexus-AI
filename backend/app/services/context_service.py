@@ -1,3 +1,4 @@
+
 import re
 from pathlib import Path
 
@@ -41,14 +42,16 @@ FOLLOW_UP_KEYWORDS = (
     "samjhao"
 )
 
-ALL_DOCUMENT_KEYWORDS = (
-    "all documents",
-    "all pdfs",
-    "compare all",
-    "sabhi pdf",
-    "sari pdf",
-    "saari pdf",
-    "sabhi documents"
+ALL_DOCUMENT_PATTERNS = (
+    r"\ball\s*(?:pdfs?|documents?|files?)\b",
+    r"\ball\s+(?:\w+\s+){0,5}(?:pdfs?|documents?|files?)\b",
+    r"\beach\s+(?:\w+\s+){0,6}(?:pdfs?|documents?|files?)\b",
+    r"\bevery\s+(?:\w+\s+){0,4}(?:pdfs?|documents?|files?)\b",
+    r"\bcompare all\b",
+    r"\b(?:sabhi|sab|sari|saari|saare|sare)\s*"
+    r"(?:pdfs?|documents?|files?)\b",
+    r"\b(?:pdfs?|documents?|files?)\s+"
+    r"(?:sabhi|sab|sari|saari|saare|sare)\b"
 )
 
 OLD_DOCUMENT_KEYWORDS = (
@@ -70,7 +73,10 @@ def normalize_text(text: str) -> str:
     ).strip()
 
 
-def contains_keyword(text: str, keywords: tuple) -> bool:
+def contains_keyword(
+    text: str,
+    keywords: tuple
+) -> bool:
     normalized = normalize_text(text)
 
     return any(
@@ -90,9 +96,11 @@ def is_follow_up_question(question: str) -> bool:
 
 
 def is_all_documents_request(question: str) -> bool:
-    return contains_keyword(
-        question,
-        ALL_DOCUMENT_KEYWORDS
+    normalized = normalize_text(question)
+
+    return any(
+        re.search(pattern, normalized)
+        for pattern in ALL_DOCUMENT_PATTERNS
     )
 
 
@@ -237,6 +245,7 @@ def resolve_context(
     )
 
     follow_up = is_follow_up_question(question)
+    all_documents = is_all_documents_request(question)
 
     if document_ids is not None:
         selected_ids = list(
@@ -254,7 +263,7 @@ def resolve_context(
 
         selection_reason = "manual_selection"
 
-    elif is_all_documents_request(question):
+    elif all_documents:
         selected_ids = [
             str(document["_id"])
             for document in documents
@@ -264,7 +273,6 @@ def resolve_context(
 
     elif mentioned_ids:
         selected_ids = mentioned_ids
-
         selection_reason = "mentioned_document"
 
     elif is_old_document_request(question):
@@ -275,7 +283,6 @@ def resolve_context(
 
     elif previous_document_ids:
         selected_ids = previous_document_ids
-
         selection_reason = "conversation_document"
 
     elif documents:
@@ -287,7 +294,6 @@ def resolve_context(
 
     else:
         selected_ids = []
-
         selection_reason = "no_documents"
 
     document_changed = (
@@ -310,7 +316,10 @@ def resolve_context(
         )
 
     allow_semantic_cache = not (
-        follow_up or conversation_context
+        follow_up
+        or conversation_context
+        or all_documents
+        or len(selected_ids) > 1
     )
 
     return {

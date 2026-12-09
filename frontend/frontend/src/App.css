@@ -1851,3 +1851,79 @@ html[data-theme="dark"] {
 
 
 /* test */
+
+/* Header profile dropdown */
+
+.docunexus-profile-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.docunexus-profile-trigger {
+  cursor: pointer;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+}
+
+.docunexus-profile-trigger:focus-visible {
+  outline: 2px solid #c49332;
+  outline-offset: 3px;
+}
+
+.docunexus-profile-panel {
+  position: absolute;
+  z-index: 100;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(270px, calc(100vw - 32px));
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid #e4e1d7;
+  background: #fffdf6;
+  color: #133e33;
+  box-shadow: 0 12px 32px #0002;
+}
+
+.docunexus-profile-info {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border-bottom: 1px solid #d9ded660;
+  margin-bottom: 5px;
+}
+
+.docunexus-profile-info small {
+  opacity: .75;
+  overflow-wrap: anywhere;
+}
+
+.docunexus-profile-panel button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.docunexus-profile-panel button:hover {
+  background: #16855d19;
+}
+
+.docunexus-profile-panel button:focus-visible {
+  outline: 2px solid #c49332;
+}
+
+[data-theme="dark"] .docunexus-profile-panel {
+  background: #18382f;
+  color: #ecf5ee;
+  border-color: #365449;
+}

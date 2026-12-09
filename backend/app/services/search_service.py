@@ -1,34 +1,22 @@
+
 from bson import ObjectId
 
 from app.config import PINECONE_EMBEDDING_MODEL
-
 from app.database.mongodb import (
     chunks_collection,
     documents_collection
 )
-
 from app.database.pinecone_db import (
     get_namespace,
     search_vectors
 )
-
 from app.services.pinecone_embedding_service import generate_embedding
 
 
-def search_similar_chunks(
-    question: str,
-    limit: int = 3,
-    document_ids: list[str] | None = None,
-    query_vector: list[float] | None = None,
-    *,
-    user_id: str
-):
-    if not ObjectId.is_valid(user_id):
-        raise ValueError("Invalid user ID")
-
-    if limit < 1:
-        raise ValueError("Search limit must be positive")
-
+def get_authorized_document_ids(
+    user_id: str,
+    document_ids: list[str] | None = None
+) -> list[str]:
     document_filter = {
         "user_id": user_id,
         "embedding_provider": "pinecone",
@@ -52,46 +40,26 @@ def search_similar_chunks(
             "$in": valid_ids
         }
 
-    authorized_ids = [
-        str(doc["_id"])
-        for doc in documents_collection.find(
+    return [
+        str(document["_id"])
+        for document in documents_collection.find(
             document_filter,
             {"_id": 1}
         )
     ]
 
-    if not authorized_ids:
-        return []
 
-    if query_vector is None:
-        query_vector = generate_embedding(
-            question,
-            input_type="query"
-        )
-
-    namespace = get_namespace(user_id, "pdf-chunks")
-
-    matches = search_vectors(
-        query_vector=query_vector,
-        namespace=namespace,
-        top_k=limit,
-        metadata_filter={
-            "user_id": {
-                "$eq": user_id
-            },
-            "document_id": {
-                "$in": authorized_ids
-            }
-        }
-    )
-
+def fetch_chunk_records(
+    matches: list[dict],
+    authorized_ids: list[str],
+    user_id: str
+) -> list[dict]:
     if not matches:
         return []
 
-    vector_ids = [
-        match["id"]
-        for match in matches
-    ]
+    vector_ids = list(dict.fromkeys(
+        match["id"] for match in matches
+    ))
 
     chunk_records = chunks_collection.find(
         {
@@ -120,9 +88,15 @@ def search_similar_chunks(
     }
 
     results = []
+    seen_ids = set()
 
     for match in matches:
-        chunk = chunks_by_vector_id.get(match["id"])
+        vector_id = match["id"]
+
+        if vector_id in seen_ids:
+            continue
+
+        chunk = chunks_by_vector_id.get(vector_id)
 
         if chunk is None:
             continue
@@ -135,4 +109,98 @@ def search_similar_chunks(
             "score": match["score"]
         })
 
+        seen_ids.add(vector_id)
+
     return results
+
+
+def search_document_chunks(
+    query_vector: list[float],
+    namespace: str,
+    document_ids: list[str],
+    user_id: str,
+    limit: int
+) -> list[dict]:
+    return search_vectors(
+        query_vector=query_vector,
+        namespace=namespace,
+        top_k=limit,
+        metadata_filter={
+            "user_id": {
+                "$eq": user_id
+            },
+            "document_id": {
+                "$in": document_ids
+            }
+        }
+    )
+
+
+def search_similar_chunks(
+    question: str,
+    limit: int = 3,
+    document_ids: list[str] | None = None,
+    query_vector: list[float] | None = None,
+    *,
+    user_id: str,
+    per_document: bool = False,
+    chunks_per_document: int = 2
+) -> list[dict]:
+    if not ObjectId.is_valid(user_id):
+        raise ValueError("Invalid user ID")
+
+    if limit < 1:
+        raise ValueError("Search limit must be positive")
+
+    if chunks_per_document < 1:
+        raise ValueError(
+            "Chunks per document must be positive"
+        )
+
+    authorized_ids = get_authorized_document_ids(
+        user_id=user_id,
+        document_ids=document_ids
+    )
+
+    if not authorized_ids:
+        return []
+
+    if query_vector is None:
+        query_vector = generate_embedding(
+            question,
+            input_type="query"
+        )
+
+    namespace = get_namespace(
+        user_id,
+        "pdf-chunks"
+    )
+
+    if per_document:
+        matches = []
+
+        for document_id in authorized_ids:
+            document_matches = search_document_chunks(
+                query_vector=query_vector,
+                namespace=namespace,
+                document_ids=[document_id],
+                user_id=user_id,
+                limit=chunks_per_document
+            )
+
+            matches.extend(document_matches)
+
+    else:
+        matches = search_document_chunks(
+            query_vector=query_vector,
+            namespace=namespace,
+            document_ids=authorized_ids,
+            user_id=user_id,
+            limit=limit
+        )
+
+    return fetch_chunk_records(
+        matches=matches,
+        authorized_ids=authorized_ids,
+        user_id=user_id
+    )

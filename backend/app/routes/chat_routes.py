@@ -1,11 +1,11 @@
 import logging
+from typing import Callable
 
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 
 from app.agents.chat_agent import process_question
 from app.routes.auth_routes import get_current_user
-
 from app.services.conversation_service import (
     create_conversation,
     get_owned_conversation,
@@ -22,9 +22,11 @@ router = APIRouter(
 )
 
 
-# ==========================================
-# CHAT REQUEST SCHEMA
-# ==========================================
+MEMORY_RESPONSE_TYPES = {
+    "memory_saved",
+    "memory_recall"
+}
+
 
 class ChatRequest(BaseModel):
 
@@ -38,33 +40,26 @@ class ChatRequest(BaseModel):
     conversation_id: str | None = None
 
 
-# ==========================================
-# CHAT ENDPOINT
-# ==========================================
+# Common chat processing for REST API and Socket.IO
 
-@router.post("/")
-def chat(
+def process_chat(
     request: ChatRequest,
-    user=Depends(get_current_user)
-):
-
-    user_id = str(user["_id"])
+    *,
+    user_id: str,
+    on_token: Callable[[str], None] | None = None
+) -> dict:
 
     try:
-
         question = request.question.strip()
 
         if not question:
-
-            raise ValueError(
-                "Question cannot be empty"
-            )
+            raise ValueError("Question cannot be empty")
 
         conversation_id = request.conversation_id
 
-        # ======================================
-        # VERIFY CONVERSATION OWNERSHIP
-        # ======================================
+        previous_document_ids = []
+
+        # Verify existing conversation ownership
 
         if conversation_id:
 
@@ -77,31 +72,33 @@ def chat(
                 conversation["_id"]
             )
 
-        # ======================================
-        # PROCESS QUESTION WITH CHAT CONTEXT
-        # ======================================
+            previous_document_ids = conversation.get(
+                "document_ids",
+                []
+            )
+
+        # Process question with optional streaming
 
         result = process_question(
             question=question,
             document_ids=request.document_ids,
             user_id=user_id,
-            conversation_id=conversation_id
+            conversation_id=conversation_id,
+            on_token=on_token
         )
 
-        # ======================================
-        # CHECK DOCUMENT AVAILABILITY
-        # ======================================
+        response_type = result.get("response_type")
 
-        if result.get("response_type") == "no_documents":
+        # Do not create empty conversations
+
+        if response_type == "no_documents":
 
             return {
                 **result,
                 "conversation_id": conversation_id
             }
 
-        # ======================================
-        # CREATE CONVERSATION IF REQUIRED
-        # ======================================
+        # Create conversation when required
 
         if not conversation_id:
 
@@ -114,14 +111,19 @@ def chat(
                 "conversation_id"
             ]
 
-        active_document_ids = result.get(
-            "document_ids",
-            []
+        # Preserve document context for memory responses
+
+        is_memory_response = (
+            response_type in MEMORY_RESPONSE_TYPES
         )
 
-        # ======================================
-        # SAVE USER QUESTION
-        # ======================================
+        active_document_ids = (
+            None
+            if is_memory_response
+            else result.get("document_ids", [])
+        )
+
+        # Save user question
 
         user_message = save_message(
             conversation_id=conversation_id,
@@ -131,9 +133,7 @@ def chat(
             document_ids=active_document_ids
         )
 
-        # ======================================
-        # SAVE AI RESPONSE
-        # ======================================
+        # Save complete AI response
 
         assistant_message = save_message(
             conversation_id=conversation_id,
@@ -146,15 +146,19 @@ def chat(
             sources=result.get("sources") or [],
             document_ids=active_document_ids,
             cached=result.get("cached", False),
-            response_type=result.get("response_type")
+            response_type=response_type
         )
 
-        # ======================================
-        # RETURN COMPLETE RESPONSE
-        # ======================================
+        # Return final response with conversation details
 
         return {
             **result,
+
+            "document_ids": (
+                previous_document_ids
+                if is_memory_response
+                else active_document_ids
+            ),
 
             "conversation_id": conversation_id,
 
@@ -168,7 +172,6 @@ def chat(
         }
 
     except HTTPException:
-
         raise
 
     except ValueError as error:
@@ -188,3 +191,17 @@ def chat(
             status_code=500,
             detail="Unable to process question"
         ) from error
+
+
+# Existing authenticated REST chat endpoint
+
+@router.post("/")
+def chat(
+    request: ChatRequest,
+    user=Depends(get_current_user)
+):
+
+    return process_chat(
+        request=request,
+        user_id=str(user["_id"])
+    )

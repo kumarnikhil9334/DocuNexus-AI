@@ -15,10 +15,11 @@ import remarkGfm from 'remark-gfm'
 
 import Login from './components/Login'
 import KnowledgeRepository from './components/KnowledgeRepository'
+import socket from './services/socket'
 import './App.css'
 
 const API_URL =
-  import.meta.env.VITE_API_URL || 'http://127.0.0.1:8001'
+  import.meta.env.VITE_API_URL || 'http://127.0.0.1:8002'
 
 const cleanFilename = (name = '') =>
   name.replace(/^[a-f0-9]{32}_/, '')
@@ -82,10 +83,13 @@ function NexusLogo({ size = 40 }) {
 function WelcomeScreen({ user, busy, onSuggestion }) {
   return (
     <section className="welcome">
+
       <div className="welcome-hero">
+
         <div className="hero-art">
           <div className="hero-orbit orbit-one" />
           <div className="hero-orbit orbit-two" />
+
           <span className="orbit-node node-one" />
           <span className="orbit-node node-two" />
           <span className="orbit-node node-three" />
@@ -115,6 +119,7 @@ function WelcomeScreen({ user, busy, onSuggestion }) {
           <span><Zap size={14} /> Semantic Cache</span>
           <span><History size={14} /> Chat Memory</span>
         </div>
+
       </div>
 
       <div className="quick-actions-heading">
@@ -147,6 +152,7 @@ function WelcomeScreen({ user, busy, onSuggestion }) {
           )
         })}
       </div>
+
     </section>
   )
 }
@@ -156,6 +162,7 @@ function ChatMessage({ message, copied, onCopy }) {
 
   return (
     <article className={`message ${message.role}`}>
+
       <div className="avatar">
         {isAssistant
           ? <NexusLogo size={29} />
@@ -163,7 +170,9 @@ function ChatMessage({ message, copied, onCopy }) {
       </div>
 
       <div className="message-content">
+
         <div className="message-heading">
+
           <strong>
             {isAssistant ? 'DocuNexus AI' : 'You'}
           </strong>
@@ -190,6 +199,7 @@ function ChatMessage({ message, copied, onCopy }) {
               Context Used
             </span>
           )}
+
         </div>
 
         <div className="answer-text">
@@ -202,6 +212,7 @@ function ChatMessage({ message, copied, onCopy }) {
 
         {message.sources?.length > 0 && (
           <details className="sources">
+
             <summary>
               <FileText size={16} />
               Retrieved sources ({message.sources.length})
@@ -209,8 +220,10 @@ function ChatMessage({ message, copied, onCopy }) {
             </summary>
 
             <div className="source-list">
+
               {message.sources.map((source, index) => (
                 <div className="source-card" key={index}>
+
                   <div className="source-icon">
                     <FileText size={19} />
                   </div>
@@ -229,14 +242,18 @@ function ChatMessage({ message, copied, onCopy }) {
                         ).toFixed(3)}`}
                     </small>
                   </div>
+
                 </div>
               ))}
+
             </div>
+
           </details>
         )}
 
         {isAssistant && (
           <div className="message-actions">
+
             <button
               type="button"
               className="copy-button"
@@ -248,14 +265,23 @@ function ChatMessage({ message, copied, onCopy }) {
 
               {copied ? 'Copied' : 'Copy answer'}
             </button>
+
           </div>
         )}
+
       </div>
+
     </article>
   )
 }
 
-function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
+function Dashboard({
+  token,
+  user,
+  onLogout,
+  theme,
+  onThemeChange
+}) {
   const [files, setFiles] = useState([])
   const [documents, setDocuments] = useState([])
   const [selectedDocuments, setSelectedDocuments] = useState([])
@@ -269,8 +295,37 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [connected, setConnected] = useState(null)
+  const [socketConnected, setSocketConnected] = useState(false)
 
   const [activePage, setActivePage] = useState('chat')
+  const [profileOpen, setProfileOpen] = useState(false)
+  const profileRef = useRef(null)
+
+  useEffect(() => {
+    if (!profileOpen) return
+
+    const closeOutside = event => {
+      if (!profileRef.current?.contains(event.target)) {
+        setProfileOpen(false)
+      }
+    }
+
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') {
+        setProfileOpen(false)
+        profileRef.current?.querySelector('button')?.focus()
+      }
+    }
+
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [profileOpen])
+
   const [sidebarOpen, setSidebarOpen] = useState(
     () => window.innerWidth > 768
   )
@@ -296,6 +351,8 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
   const historyRequestRef = useRef(0)
 
   const busy = uploading || loading || conversationBusy
+
+  // Authenticated API requests
 
   const authenticatedFetch = async (url, options = {}) => {
     const response = await fetch(url, {
@@ -328,6 +385,8 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
     return data
   }
 
+  // Load documents
+
   const loadDocuments = async () => {
     try {
       const response = await authenticatedFetch(
@@ -346,6 +405,8 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
       setError(err.message)
     }
   }
+
+  // Load conversation history
 
   const loadConversations = async () => {
     const requestId = ++historyRequestRef.current
@@ -381,6 +442,50 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
     loadDocuments()
     loadConversations()
   }, [token])
+
+  // Socket.IO connection
+
+  useEffect(() => {
+    const handleConnect = () => {
+      setSocketConnected(true)
+      socket.emit('ping_server')
+    }
+
+    const handleDisconnect = () => {
+      setSocketConnected(false)
+    }
+
+    const handleConnectionError = error => {
+      setSocketConnected(false)
+      console.error('Socket connection failed:', error.message)
+    }
+
+    const handlePong = data => {
+      console.info(
+        'Socket.IO connection verified:',
+        data.status
+      )
+    }
+
+    socket.on('connect', handleConnect)
+    socket.on('disconnect', handleDisconnect)
+    socket.on('connect_error', handleConnectionError)
+    socket.on('pong_server', handlePong)
+
+    socket.auth = { token }
+    socket.connect()
+
+    return () => {
+      socket.off('connect', handleConnect)
+      socket.off('disconnect', handleDisconnect)
+      socket.off('connect_error', handleConnectionError)
+      socket.off('pong_server', handlePong)
+
+      socket.disconnect()
+    }
+  }, [token])
+
+  // Scroll to the latest message
 
   useEffect(() => {
     const container = chatContainerRef.current
@@ -460,6 +565,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
     setMode('auto')
     setContextOpen(false)
     setOpenMenu(null)
+
     clearFiles()
   }
 
@@ -480,6 +586,8 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
       setSidebarOpen(false)
     }
   }
+
+  // Open a saved conversation
 
   const openConversation = async id => {
     if (busy) return
@@ -509,6 +617,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
       const savedMessages = data.messages || []
 
       setConversationId(conversation.conversation_id)
+
       setConversationTitle(
         conversation.title || 'Untitled conversation'
       )
@@ -537,6 +646,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
       setError('')
       setCopiedIndex(null)
       setContextOpen(false)
+
       clearFiles()
       setActivePage('chat')
 
@@ -565,7 +675,9 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
     const newTitle = title.trim()
 
     if (!newTitle || newTitle.length > 150) {
-      setHistoryError('Enter a name between 1 and 150 characters.')
+      setHistoryError(
+        'Enter a name between 1 and 150 characters.'
+      )
       return
     }
 
@@ -635,6 +747,8 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
       setConversationBusy(false)
     }
   }
+
+  // PDF selection and validation
 
   const selectFiles = incomingFiles => {
     if (busy) return
@@ -714,6 +828,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
         setSelectedDocuments(
           successful.map(item => item.document_id)
         )
+
         setMode('selected')
       }
 
@@ -732,6 +847,8 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
       setUploading(false)
     }
   }
+
+  // Document context
 
   const changeMode = nextMode => {
     if (busy) return
@@ -760,6 +877,8 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
     setMode('selected')
   }
 
+  // Chat requests
+
   const sendMessage = async event => {
     event.preventDefault()
 
@@ -768,7 +887,9 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
     if (!currentQuestion || busy) return
 
     if (files.length) {
-      setError('Upload the attached PDFs before sending your question.')
+      setError(
+        'Upload the attached PDFs before sending your question.'
+      )
       return
     }
 
@@ -870,6 +991,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
     } catch (err) {
       setError(err.message)
       setQuestion(currentQuestion)
+
       setMessages(previous => previous.slice(0, -1))
     } finally {
       setLoading(false)
@@ -918,13 +1040,16 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
 
   return (
     <div className="app-shell">
+
       <div className={`workspace ${
         sidebarOpen ? '' : 'sidebar-collapsed'
       }`}>
 
         {sidebarOpen && (
           <aside className="sidebar">
+
             <div className="sidebar-brand">
+
               <div className="brand">
                 <NexusLogo size={43} />
 
@@ -942,12 +1067,17 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
               >
                 <PanelLeftClose size={19} />
               </button>
+
             </div>
 
             <div className="sidebar-scroll">
-              <div className="section-label">WORKSPACE</div>
+
+              <div className="section-label">
+                WORKSPACE
+              </div>
 
               <nav className="workspace-nav">
+
                 <button
                   type="button"
                   className={`nav-item ${
@@ -981,10 +1111,13 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                   <Database size={19} />
                   <span>Knowledge Repository</span>
                 </button>
+
               </nav>
 
               <section className="chat-history-section">
+
                 <div className="history-heading">
+
                   <h3>RECENT CONVERSATIONS</h3>
 
                   <button
@@ -1000,9 +1133,11 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                       className={historyLoading ? 'spin' : ''}
                     />
                   </button>
+
                 </div>
 
                 <div className="search-wrapper">
+
                   <Search size={15} />
 
                   <input
@@ -1015,6 +1150,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                       setChatSearch(event.target.value)
                     }
                   />
+
                 </div>
 
                 {historyError && (
@@ -1024,6 +1160,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                 )}
 
                 <div className="conversation-list">
+
                   {historyLoading && !conversations.length && (
                     <p className="history-empty">
                       Loading conversations...
@@ -1048,6 +1185,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                           : ''
                       }`}
                     >
+
                       <button
                         type="button"
                         className="conversation-open"
@@ -1065,6 +1203,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                       </button>
 
                       <div className="conversation-actions">
+
                         <button
                           type="button"
                           className="conversation-menu-button"
@@ -1086,6 +1225,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
 
                         {openMenu === chat.conversation_id && (
                           <div className="conversation-menu">
+
                             <button
                               type="button"
                               onClick={() => renameConversation(chat)}
@@ -1102,16 +1242,23 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                               <Trash2 size={14} />
                               Delete
                             </button>
+
                           </div>
                         )}
+
                       </div>
+
                     </div>
                   ))}
+
                 </div>
+
               </section>
+
             </div>
 
             <div className="sidebar-bottom">
+
               <button
                 type="button"
                 className="nav-item theme-toggle"
@@ -1127,6 +1274,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
               </button>
 
               <div className="sidebar-footer">
+
                 <span className="mini-logo">
                   {(user?.name || 'U').charAt(0).toUpperCase()}
                 </span>
@@ -1148,14 +1296,20 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                 >
                   <LogOut size={19} />
                 </button>
+
               </div>
+
             </div>
+
           </aside>
         )}
 
         <div className="workspace-content">
+
           <header className="topbar">
+
             <div className="topbar-left">
+
               {!sidebarOpen && (
                 <button
                   type="button"
@@ -1168,6 +1322,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
               )}
 
               <div className="page-heading">
+
                 <h2>
                   {activePage === 'repository'
                     ? 'Knowledge Repository'
@@ -1179,25 +1334,35 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                     ? 'Manage and explore your documents'
                     : 'Your personal knowledge workspace'}
                 </p>
+
               </div>
+
             </div>
 
             <div className="topbar-right">
-              <div className="connection-status">
+
+              <div
+                className="connection-status"
+                title={socketConnected
+                  ? 'Real-time connection active'
+                  : 'Real-time connection unavailable'}
+              >
                 <span className={`status-dot ${
-                  connected === true
-                    ? 'online'
-                    : connected === false
-                      ? 'offline'
+                  connected === false
+                    ? 'offline'
+                    : socketConnected && connected === true
+                      ? 'online'
                       : 'pending'
                 }`} />
 
                 <span>
-                  {connected === true
-                    ? 'Connected'
-                    : connected === false
-                      ? 'Offline'
-                      : 'Connecting'}
+                  {connected === false
+                    ? 'Offline'
+                    : socketConnected && connected === true
+                      ? 'Live Connected'
+                      : connected === true
+                        ? 'API Connected'
+                        : 'Connecting'}
                 </span>
               </div>
 
@@ -1212,13 +1377,47 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                 <span>{documents.length} PDFs</span>
               </button>
 
-              <span
-                className="profile-avatar"
-                title={user?.email}
-              >
-                {(user?.name || 'U').charAt(0).toUpperCase()}
-              </span>
+              <div className="docunexus-profile-wrap" ref={profileRef}>
+                <button
+                  type="button"
+                  className="profile-avatar docunexus-profile-trigger"
+                  title="My account"
+                  aria-label="My account"
+                  aria-expanded={profileOpen}
+                  aria-controls="docunexus-profile-panel"
+                  onClick={() => setProfileOpen(previous => !previous)}
+                >
+                  {(user?.name || 'U').charAt(0).toUpperCase()}
+                </button>
+
+                {profileOpen && (
+                  <div className="docunexus-profile-panel" id="docunexus-profile-panel">
+                    <div className="docunexus-profile-info">
+                      <strong>{user?.name || 'User'}</strong>
+                      <small>{user?.email || 'Personal workspace'}</small>
+                    </div>
+
+                    <button type="button" onClick={() => {
+                      onThemeChange()
+                      setProfileOpen(false)
+                    }}>
+                      {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+                      {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                    </button>
+
+                    <button type="button" onClick={() => {
+                      setProfileOpen(false)
+                      onLogout()
+                    }}>
+                      <LogOut size={17} />
+                      Sign out
+                    </button>
+                  </div>
+                )}
+              </div>
+
             </div>
+
           </header>
 
           {activePage === 'repository' ? (
@@ -1229,10 +1428,12 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
             />
           ) : (
             <main className="main-content">
+
               <div
                 className="chat-container"
                 ref={chatContainerRef}
               >
+
                 {!messages.length && (
                   <WelcomeScreen
                     user={user}
@@ -1261,6 +1462,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
 
                 {error && (
                   <div className="error-message" role="alert">
+
                     <AlertCircle size={19} />
                     <span>{error}</span>
 
@@ -1271,11 +1473,14 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                     >
                       <X size={17} />
                     </button>
+
                   </div>
                 )}
+
               </div>
 
               <div className="input-area">
+
                 <form
                   className={`chat-input ${
                     dragging ? 'dragging' : ''
@@ -1292,6 +1497,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                     selectFiles(event.dataTransfer.files)
                   }}
                 >
+
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -1306,12 +1512,15 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
 
                   {files.length > 0 && (
                     <div className="attachment-section">
+
                       <div className="attachment-list">
+
                         {files.map((file, index) => (
                           <div
                             className="file-item"
                             key={`${file.name}-${index}`}
                           >
+
                             <FileText size={17} />
 
                             <span title={file.name}>
@@ -1327,8 +1536,10 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                             >
                               <X size={14} />
                             </button>
+
                           </div>
                         ))}
+
                       </div>
 
                       <button
@@ -1345,6 +1556,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                           ? 'Processing PDFs...'
                           : `Upload ${files.length} PDF(s)`}
                       </button>
+
                     </div>
                   )}
 
@@ -1371,7 +1583,9 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                   />
 
                   <div className="input-toolbar">
+
                     <div className="composer-tools">
+
                       <button
                         type="button"
                         className="attachment-button"
@@ -1386,6 +1600,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                       </button>
 
                       <div className="context-selector">
+
                         <button
                           type="button"
                           className="input-context"
@@ -1403,7 +1618,9 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
 
                         {contextOpen && (
                           <div className="context-popover">
+
                             <div className="context-heading">
+
                               <strong>Document context</strong>
 
                               <button
@@ -1413,9 +1630,11 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                               >
                                 <X size={16} />
                               </button>
+
                             </div>
 
                             <div className="document-controls">
+
                               <button
                                 type="button"
                                 className={`mode-button ${
@@ -1437,9 +1656,11 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                                 <Files size={14} />
                                 All PDFs
                               </button>
+
                             </div>
 
                             <div className="search-wrapper">
+
                               <Search size={15} />
 
                               <input
@@ -1451,9 +1672,11 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                                   setDocumentSearch(event.target.value)
                                 }
                               />
+
                             </div>
 
                             <div className="document-list">
+
                               {!filteredDocuments.length && (
                                 <p className="empty-text">
                                   No documents found.
@@ -1465,6 +1688,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                                   className="document-card"
                                   key={doc.document_id}
                                 >
+
                                   <input
                                     type="checkbox"
                                     checked={
@@ -1485,6 +1709,7 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                                   <FileText size={18} />
 
                                   <div className="document-details">
+
                                     <strong
                                       title={cleanFilename(doc.filename)}
                                     >
@@ -1502,9 +1727,12 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                                         Active context
                                       </span>
                                     )}
+
                                   </div>
+
                                 </label>
                               ))}
+
                             </div>
 
                             <button
@@ -1514,15 +1742,19 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                             >
                               Done
                             </button>
+
                           </div>
                         )}
+
                       </div>
+
                     </div>
 
                     <div className="composer-right">
+
                       <span className="model-badge">
                         <Sparkles size={14} />
-                        Gemini AI
+                        Groq AI
                       </span>
 
                       <button
@@ -1539,24 +1771,34 @@ function Dashboard({ token, user, onLogout, theme, onThemeChange }) {
                           ? <LoaderCircle size={20} className="spin" />
                           : <ArrowUp size={21} />}
                       </button>
+
                     </div>
+
                   </div>
+
                 </form>
 
                 <div className="composer-footer">
+
                   <span>
                     {documents.length} documents · {totalChunks} chunks
                   </span>
 
                   <span>
-                    Powered by Gemini AI
+                    Powered by Groq AI
                   </span>
+
                 </div>
+
               </div>
+
             </main>
           )}
+
         </div>
+
       </div>
+
     </div>
   )
 }
