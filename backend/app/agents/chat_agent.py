@@ -1,19 +1,25 @@
 import logging
 import re
+
 from hashlib import sha256
 from typing import Callable
 
 from app.config import PINECONE_EMBEDDING_MODEL
+from app.utils.cancellation import ChatCancellation
+
 from app.services.pinecone_embedding_service import generate_embedding
+
 from app.services.cache_service import (
     find_cached_answer,
     save_to_cache
 )
+
 from app.services.memory_service import (
     save_memory,
     retrieve_memories,
     get_memories
 )
+
 from app.services.groq_service import generate_answer
 from app.services.rag_service import generate_rag_answer
 from app.services.context_service import resolve_context
@@ -67,7 +73,24 @@ DOCUMENT_QUERY_PATTERN = re.compile(
 )
 
 
+def check_cancellation(
+    cancellation: ChatCancellation | None
+):
+
+    if cancellation is not None:
+        cancellation.check()
+
+
+def begin_commit(
+    cancellation: ChatCancellation | None
+):
+
+    if cancellation is not None:
+        cancellation.begin_commit()
+
+
 def is_memory_query(question: str) -> bool:
+
     normalized = " ".join(question.lower().split())
 
     explicit_recall = re.search(
@@ -135,8 +158,11 @@ def generate_memory_answer(
     question: str,
     memory_context: str,
     *,
-    on_token: Callable[[str], None] | None = None
+    on_token: Callable[[str], None] | None = None,
+    cancellation: ChatCancellation | None = None
 ) -> str:
+
+    check_cancellation(cancellation)
 
     prompt = f"""
 You are DocuNexus AI.
@@ -165,6 +191,8 @@ Respond in the user's language.
         on_token=on_token
     )
 
+    check_cancellation(cancellation)
+
     if not answer or not answer.strip():
         raise RuntimeError("Groq returned an empty response")
 
@@ -175,10 +203,14 @@ def process_memory_query(
     question: str,
     user_id: str,
     *,
-    on_token: Callable[[str], None] | None = None
+    on_token: Callable[[str], None] | None = None,
+    cancellation: ChatCancellation | None = None
 ) -> dict:
 
+    check_cancellation(cancellation)
+
     try:
+
         memories = retrieve_memories(
             user_id=user_id,
             question=question,
@@ -186,7 +218,12 @@ def process_memory_query(
         )
 
     except Exception:
-        logger.exception("Long-term memory retrieval failed")
+
+        check_cancellation(cancellation)
+
+        logger.exception(
+            "Long-term memory retrieval failed"
+        )
 
         return memory_response(
             question=question,
@@ -194,7 +231,10 @@ def process_memory_query(
             response_type="memory_recall"
         )
 
+    check_cancellation(cancellation)
+
     if not memories:
+
         return memory_response(
             question=question,
             answer=(
@@ -209,7 +249,8 @@ def process_memory_query(
     answer = generate_memory_answer(
         question=question,
         memory_context=memory_context,
-        on_token=on_token
+        on_token=on_token,
+        cancellation=cancellation
     )
 
     return memory_response(
@@ -226,8 +267,11 @@ def process_question(
     *,
     user_id: str,
     conversation_id: str | None = None,
-    on_token: Callable[[str], None] | None = None
+    on_token: Callable[[str], None] | None = None,
+    cancellation: ChatCancellation | None = None
 ) -> dict:
+
+    check_cancellation(cancellation)
 
     question = question.strip()
 
@@ -241,6 +285,8 @@ def process_question(
     if memory_match:
 
         content = memory_match.group(1).strip()
+
+        begin_commit(cancellation)
 
         save_memory(
             user_id=user_id,
@@ -259,10 +305,14 @@ def process_question(
 
         memories = get_memories(user_id)
 
+        check_cancellation(cancellation)
+
         if not memories:
+
             answer = "You do not have any saved memories yet."
 
         else:
+
             answer = (
                 "Here is what I remember:\n\n"
                 + build_memory_context(memories)
@@ -282,10 +332,13 @@ def process_question(
         return process_memory_query(
             question=question,
             user_id=user_id,
-            on_token=on_token
+            on_token=on_token,
+            cancellation=cancellation
         )
 
     # Resolve conversation and document context
+
+    check_cancellation(cancellation)
 
     context = resolve_context(
         question=question,
@@ -293,6 +346,8 @@ def process_question(
         conversation_id=conversation_id,
         document_ids=document_ids
     )
+
+    check_cancellation(cancellation)
 
     selected_ids = context["document_ids"]
 
@@ -313,6 +368,7 @@ def process_question(
     memory_lookup_failed = False
 
     try:
+
         memories = retrieve_memories(
             user_id=user_id,
             question=question,
@@ -320,11 +376,14 @@ def process_question(
         )
 
     except Exception:
+
         memory_lookup_failed = True
 
         logger.exception(
             "Long-term memory retrieval failed"
         )
+
+    check_cancellation(cancellation)
 
     memory_context = build_memory_context(memories)
 
@@ -360,7 +419,8 @@ def process_question(
             answer = generate_memory_answer(
                 question=question,
                 memory_context=memory_context,
-                on_token=on_token
+                on_token=on_token,
+                cancellation=cancellation
             )
 
             return memory_response(
@@ -404,10 +464,14 @@ def process_question(
 
     # Generate query embedding
 
+    check_cancellation(cancellation)
+
     question_embedding = generate_embedding(
         retrieval_question,
         input_type="query"
     )
+
+    check_cancellation(cancellation)
 
     # Semantic cache lookup
 
@@ -418,6 +482,8 @@ def process_question(
             document_scope=document_scope,
             user_id=user_id
         )
+
+        check_cancellation(cancellation)
 
         if cached_result:
 
@@ -440,6 +506,8 @@ def process_question(
 
     # Generate RAG answer with optional streaming
 
+    check_cancellation(cancellation)
+
     result = generate_rag_answer(
         question=question,
         document_ids=selected_ids,
@@ -451,6 +519,10 @@ def process_question(
         on_token=on_token
     )
 
+    # Prevent cancelled responses from being cached
+
+    check_cancellation(cancellation)
+
     # Save complete answer to semantic cache
 
     if (
@@ -458,6 +530,8 @@ def process_question(
         and result.get("answer")
         and result.get("sources")
     ):
+
+        begin_commit(cancellation)
 
         save_to_cache(
             question=question,

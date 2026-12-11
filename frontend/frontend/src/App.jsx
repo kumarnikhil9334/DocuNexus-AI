@@ -1,4 +1,5 @@
-
+import ReadAloud from './components/ReadAloud'
+import VoiceInput from './components/VoiceInput'
 import { useState, useEffect, useRef } from 'react'
 import {
   FileText, Search, Sparkles, ArrowUp, ArrowUpRight,
@@ -7,7 +8,7 @@ import {
   ScanSearch, BarChart3, AlertCircle, LoaderCircle,
   RefreshCw, X, LogOut, MessageSquare, History,
   Pencil, Trash2, Paperclip, Sun, Moon, MoreHorizontal,
-  UploadCloud, ChevronDown
+  UploadCloud, ChevronDown, Square
 } from 'lucide-react'
 
 import ReactMarkdown from 'react-markdown'
@@ -16,6 +17,7 @@ import remarkGfm from 'remark-gfm'
 import Login from './components/Login'
 import KnowledgeRepository from './components/KnowledgeRepository'
 import socket from './services/socket'
+import { startChatStream } from './services/chatStream'
 import './App.css'
 
 const API_URL =
@@ -157,7 +159,12 @@ function WelcomeScreen({ user, busy, onSuggestion }) {
   )
 }
 
-function ChatMessage({ message, copied, onCopy }) {
+function ChatMessage({
+  message,
+  copied,
+  onCopy,
+  streaming = false
+}) {
   const isAssistant = message.role === 'assistant'
 
   return (
@@ -176,6 +183,13 @@ function ChatMessage({ message, copied, onCopy }) {
           <strong>
             {isAssistant ? 'DocuNexus AI' : 'You'}
           </strong>
+
+          {streaming && (
+            <span className="rag-badge">
+              <LoaderCircle size={12} className="spin" />
+              Generating
+            </span>
+          )}
 
           {isAssistant && message.cached && (
             <span className="cache-badge">
@@ -203,11 +217,22 @@ function ChatMessage({ message, copied, onCopy }) {
         </div>
 
         <div className="answer-text">
+
           {isAssistant ? (
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
               {message.content}
             </ReactMarkdown>
           ) : message.content}
+
+          {streaming && (
+            <span
+              className="streaming-cursor"
+              aria-hidden="true"
+            >
+              ▍
+            </span>
+          )}
+
         </div>
 
         {message.sources?.length > 0 && (
@@ -251,7 +276,7 @@ function ChatMessage({ message, copied, onCopy }) {
           </details>
         )}
 
-        {isAssistant && (
+        {isAssistant && !streaming && (
           <div className="message-actions">
 
             <button
@@ -265,6 +290,8 @@ function ChatMessage({ message, copied, onCopy }) {
 
               {copied ? 'Copied' : 'Copy answer'}
             </button>
+
+            <ReadAloud text={message.content} />
 
           </div>
         )}
@@ -293,12 +320,22 @@ function Dashboard({
 
   const [uploading, setUploading] = useState(false)
   const [loading, setLoading] = useState(false)
+
+  // Real-time streaming states
+
+  const [streamingText, setStreamingText] = useState('')
+  const [stopping, setStopping] = useState(false)
+  const [streamNotice, setStreamNotice] = useState('')
+
+  const activeStreamRef = useRef(null)
+
   const [error, setError] = useState('')
   const [connected, setConnected] = useState(null)
   const [socketConnected, setSocketConnected] = useState(false)
 
   const [activePage, setActivePage] = useState('chat')
   const [profileOpen, setProfileOpen] = useState(false)
+
   const profileRef = useRef(null)
 
   useEffect(() => {
@@ -400,6 +437,7 @@ function Dashboard({
 
       setDocuments(data.documents || [])
       setConnected(true)
+
     } catch (err) {
       setConnected(false)
       setError(err.message)
@@ -427,10 +465,12 @@ function Dashboard({
       if (requestId === historyRequestRef.current) {
         setConversations(data.conversations || [])
       }
+
     } catch (err) {
       if (requestId === historyRequestRef.current) {
         setHistoryError(err.message)
       }
+
     } finally {
       if (requestId === historyRequestRef.current) {
         setHistoryLoading(false)
@@ -457,7 +497,10 @@ function Dashboard({
 
     const handleConnectionError = error => {
       setSocketConnected(false)
-      console.error('Socket connection failed:', error.message)
+      console.error(
+        'Socket connection failed:',
+        error.message
+      )
     }
 
     const handlePong = data => {
@@ -485,7 +528,7 @@ function Dashboard({
     }
   }, [token])
 
-  // Scroll to the latest message
+  // Scroll to latest response
 
   useEffect(() => {
     const container = chatContainerRef.current
@@ -493,12 +536,20 @@ function Dashboard({
     if (activePage === 'chat' && container) {
       container.scrollTo({
         top: container.scrollHeight,
-        behavior: window.matchMedia(
+
+        behavior: loading || window.matchMedia(
           '(prefers-reduced-motion: reduce)'
         ).matches ? 'auto' : 'smooth'
       })
     }
-  }, [messages, loading, error, activePage])
+  }, [
+    messages,
+    loading,
+    streamingText,
+    streamNotice,
+    error,
+    activePage
+  ])
 
   useEffect(() => {
     const handleEscape = event => {
@@ -561,6 +612,7 @@ function Dashboard({
     setMessages([])
     setQuestion('')
     setError('')
+    setStreamNotice('')
     setCopiedIndex(null)
     setMode('auto')
     setContextOpen(false)
@@ -644,6 +696,7 @@ function Dashboard({
       setMode('auto')
       setQuestion('')
       setError('')
+      setStreamNotice('')
       setCopiedIndex(null)
       setContextOpen(false)
 
@@ -653,12 +706,16 @@ function Dashboard({
       if (window.innerWidth <= 768) {
         setSidebarOpen(false)
       }
+
     } catch (err) {
       setHistoryError(err.message)
+
     } finally {
       setConversationBusy(false)
     }
   }
+
+  // Rename conversation
 
   const renameConversation = async chat => {
     if (busy) return
@@ -706,12 +763,16 @@ function Dashboard({
       }
 
       await loadConversations()
+
     } catch (err) {
       setHistoryError(err.message)
+
     } finally {
       setConversationBusy(false)
     }
   }
+
+  // Delete conversation
 
   const deleteConversation = async chat => {
     if (busy) return
@@ -741,8 +802,10 @@ function Dashboard({
       }
 
       await loadConversations()
+
     } catch (err) {
       setHistoryError(err.message)
+
     } finally {
       setConversationBusy(false)
     }
@@ -787,6 +850,8 @@ function Dashboard({
       previous.filter((_, i) => i !== index)
     )
   }
+
+  // Upload PDF documents
 
   const uploadDocuments = async () => {
     if (!files.length || busy) return
@@ -841,8 +906,10 @@ function Dashboard({
           ).join('\n')
         )
       }
+
     } catch (err) {
       setError(err.message)
+
     } finally {
       setUploading(false)
     }
@@ -877,14 +944,23 @@ function Dashboard({
     setMode('selected')
   }
 
-  // Chat requests
+  // Real-time chat streaming
 
   const sendMessage = async event => {
     event.preventDefault()
 
     const currentQuestion = question.trim()
 
-    if (!currentQuestion || busy) return
+    if (!currentQuestion || busy || activeStreamRef.current) {
+      return
+    }
+
+    if (!socket.connected) {
+      setError(
+        'Real-time connection unavailable. Please wait for Live Connected.'
+      )
+      return
+    }
 
     if (files.length) {
       setError(
@@ -931,25 +1007,58 @@ function Dashboard({
 
     setQuestion('')
     setLoading(true)
+    setStreamingText('')
+    setStopping(false)
+    setStreamNotice('')
     setError('')
     setContextOpen(false)
 
     try {
-      const response = await authenticatedFetch(
-        `${API_URL}/chat/`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(payload)
-        }
-      )
 
-      const data = await readResponse(
-        response,
-        'Unable to generate a response.'
-      )
+      const stream = startChatStream({
+        payload,
+
+        onToken: content => {
+          setStreamingText(previous => previous + content)
+
+          setStreamNotice(previous =>
+            previous.startsWith('Analyzing')
+              ? ''
+              : previous
+          )
+        },
+
+        onStatus: message => {
+          setStreamNotice(message || '')
+        }
+      })
+
+      activeStreamRef.current = stream
+
+      const { status, data } = await stream.promise
+
+      activeStreamRef.current = null
+      setStopping(false)
+
+      // Restore question when generation is cancelled
+
+      if (status === 'cancelled') {
+
+        setMessages(previous => previous.slice(0, -1))
+
+        setQuestion(currentQuestion)
+
+        setStreamNotice(
+          'Generation stopped. Your question has been restored.'
+        )
+
+        return
+      }
+
+      // Handle completed AI response
+
+      setStreamingText('')
+      setStreamNotice('')
 
       if (data.conversation_id) {
         setConversationId(data.conversation_id)
@@ -987,16 +1096,70 @@ function Dashboard({
         }
       ])
 
-      await loadConversations()
+      void loadConversations()
+
     } catch (err) {
+
       setError(err.message)
+      setStreamNotice('')
       setQuestion(currentQuestion)
 
       setMessages(previous => previous.slice(0, -1))
+
+      if (
+        err.message === 'Session expired. Please sign in again.'
+      ) {
+        onLogout()
+      }
+
     } finally {
+
+      activeStreamRef.current = null
+
+      setStreamingText('')
+      setStopping(false)
       setLoading(false)
     }
   }
+
+  // Stop AI generation
+
+  const stopGeneration = async () => {
+    const stream = activeStreamRef.current
+
+    if (!stream || stopping) return
+
+    setStopping(true)
+    setStreamNotice('Stopping generation...')
+
+    try {
+      const response = await stream.stop()
+
+      if (activeStreamRef.current !== stream) return
+
+      if (!response?.accepted) {
+        setStopping(false)
+
+        setStreamNotice(
+          response?.message ||
+          'The response is already finalizing.'
+        )
+      }
+
+    } catch (err) {
+
+      if (activeStreamRef.current !== stream) return
+
+      setStopping(false)
+
+      setStreamNotice(
+        err.message ||
+        'Unable to confirm stop. Please try again.'
+      )
+    }
+  }
+
+  // Copy AI response
 
   const copyAnswer = async (content, index) => {
     try {
@@ -1008,10 +1171,13 @@ function Dashboard({
           previous === index ? null : previous
         )
       }, 2000)
+
     } catch {
       setError('Unable to copy answer.')
     }
   }
+
+  // Knowledge Repository
 
   const openKnowledgeRepository = () => {
     if (busy) return
@@ -1364,6 +1530,7 @@ function Dashboard({
                         ? 'API Connected'
                         : 'Connecting'}
                 </span>
+
               </div>
 
               <button
@@ -1377,7 +1544,11 @@ function Dashboard({
                 <span>{documents.length} PDFs</span>
               </button>
 
-              <div className="docunexus-profile-wrap" ref={profileRef}>
+              <div
+                className="docunexus-profile-wrap"
+                ref={profileRef}
+              >
+
                 <button
                   type="button"
                   className="profile-avatar docunexus-profile-trigger"
@@ -1391,29 +1562,46 @@ function Dashboard({
                 </button>
 
                 {profileOpen && (
-                  <div className="docunexus-profile-panel" id="docunexus-profile-panel">
+                  <div
+                    className="docunexus-profile-panel"
+                    id="docunexus-profile-panel"
+                  >
+
                     <div className="docunexus-profile-info">
                       <strong>{user?.name || 'User'}</strong>
                       <small>{user?.email || 'Personal workspace'}</small>
                     </div>
 
-                    <button type="button" onClick={() => {
-                      onThemeChange()
-                      setProfileOpen(false)
-                    }}>
-                      {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-                      {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onThemeChange()
+                        setProfileOpen(false)
+                      }}
+                    >
+                      {theme === 'dark'
+                        ? <Sun size={17} />
+                        : <Moon size={17} />}
+
+                      {theme === 'dark'
+                        ? 'Light mode'
+                        : 'Dark mode'}
                     </button>
 
-                    <button type="button" onClick={() => {
-                      setProfileOpen(false)
-                      onLogout()
-                    }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false)
+                        onLogout()
+                      }}
+                    >
                       <LogOut size={17} />
                       Sign out
                     </button>
+
                   </div>
                 )}
+
               </div>
 
             </div>
@@ -1453,10 +1641,43 @@ function Dashboard({
                   />
                 ))}
 
-                {loading && (
-                  <div className="loading-message" role="status">
-                    <LoaderCircle size={18} className="spin" />
-                    Analyzing your documents...
+                {/* Live streaming response */}
+
+                {loading && streamingText && (
+                  <ChatMessage
+                    message={{
+                      role: 'assistant',
+                      content: streamingText
+                    }}
+                    streaming
+                  />
+                )}
+
+                {/* Loading indicator */}
+
+                {loading && !streamingText && (
+                  <div
+                    className="loading-message"
+                    role="status"
+                  >
+                    <LoaderCircle
+                      size={18}
+                      className="spin"
+                    />
+
+                    {streamNotice || 'Analyzing your documents...'}
+
+                  </div>
+                )}
+
+                {/* Generation status messages */}
+
+                {(!loading || streamingText) && streamNotice && (
+                  <div
+                    className="loading-message"
+                    role="status"
+                  >
+                    {streamNotice}
                   </div>
                 )}
 
@@ -1549,7 +1770,10 @@ function Dashboard({
                         onClick={uploadDocuments}
                       >
                         {uploading
-                          ? <LoaderCircle size={16} className="spin" />
+                          ? <LoaderCircle
+                              size={16}
+                              className="spin"
+                            />
                           : <UploadCloud size={16} />}
 
                         {uploading
@@ -1750,6 +1974,8 @@ function Dashboard({
 
                     </div>
 
+                    {/* Right-side composer controls */}
+
                     <div className="composer-right">
 
                       <span className="model-badge">
@@ -1757,20 +1983,71 @@ function Dashboard({
                         Groq AI
                       </span>
 
-                      <button
-                        type="submit"
-                        className="send-button"
-                        aria-label="Send message"
-                        disabled={
-                          busy ||
-                          !question.trim() ||
-                          files.length > 0
-                        }
-                      >
-                        {loading
-                          ? <LoaderCircle size={20} className="spin" />
-                          : <ArrowUp size={21} />}
-                      </button>
+                      {/* Voice Input */}
+
+                      <VoiceInput
+                        disabled={busy}
+                        onTranscript={transcript => {
+                          setQuestion(previous =>
+                            `${previous} ${transcript}`
+                              .trim()
+                              .slice(0, 4000)
+                          )
+
+                          questionRef.current?.focus()
+                        }}
+                      />
+
+                      {/* Send and Stop Generation buttons */}
+
+                      {loading && activeStreamRef.current ? (
+
+                        <button
+                          type="button"
+                          className="send-button stop-generation-button"
+                          aria-label="Stop generation"
+                          title={
+                            stopping
+                              ? 'Stopping generation...'
+                              : 'Stop generation'
+                          }
+                          disabled={stopping}
+                          onClick={stopGeneration}
+                          style={{
+                            background: '#a73d37',
+                            borderColor: '#a73d37',
+                            color: '#fff'
+                          }}
+                        >
+
+                          {stopping
+                            ? <LoaderCircle
+                                size={20}
+                                className="spin"
+                              />
+                            : <Square
+                                size={16}
+                                fill="currentColor"
+                              />}
+
+                        </button>
+
+                      ) : (
+
+                        <button
+                          type="submit"
+                          className="send-button"
+                          aria-label="Send message"
+                          disabled={
+                            busy ||
+                            !question.trim() ||
+                            files.length > 0
+                          }
+                        >
+                          <ArrowUp size={21} />
+                        </button>
+
+                      )}
 
                     </div>
 

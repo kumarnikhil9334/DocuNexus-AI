@@ -2,8 +2,6 @@ import asyncio
 import logging
 import re
 
-from threading import Event
-
 import socketio
 
 from bson import ObjectId
@@ -13,6 +11,11 @@ from pydantic import ValidationError
 
 from app.database.mongodb import users_collection
 from app.utils.security import decode_access_token
+
+from app.utils.cancellation import (
+    ChatCancellation,
+    ChatCancelled
+)
 
 from app.routes.chat_routes import (
     ChatRequest,
@@ -35,7 +38,10 @@ sio = socketio.AsyncServer(
 )
 
 
-active_chats: dict[str, Event] = {}
+active_chats: dict[
+    str,
+    tuple[str, ChatCancellation]
+] = {}
 
 
 # Validate authenticated user
@@ -73,12 +79,15 @@ async def connect(sid, environ, auth=None):
     token = auth.get("token")
 
     try:
+
         user_id = await authenticate_user(token)
 
         if not user_id:
+
             logger.warning(
                 "Unauthorized socket connection rejected"
             )
+
             return False
 
         await sio.save_session(
@@ -120,10 +129,13 @@ async def connect(sid, environ, auth=None):
 @sio.event
 async def disconnect(sid, reason=None):
 
-    cancellation = active_chats.get(sid)
+    active_chat = active_chats.get(sid)
 
-    if cancellation:
-        cancellation.set()
+    if active_chat:
+
+        request_id, cancellation = active_chat
+
+        cancellation.cancel()
 
     logger.info(
         "Socket client disconnected: %s",
@@ -137,6 +149,7 @@ async def disconnect(sid, reason=None):
 async def ping_server(sid):
 
     try:
+
         session = await sio.get_session(sid)
 
         user_id = await authenticate_user(
@@ -147,7 +160,9 @@ async def ping_server(sid):
             not user_id
             or user_id != session.get("user_id")
         ):
+
             await sio.disconnect(sid)
+
             return
 
         await sio.emit(
@@ -184,6 +199,62 @@ async def send_chat_error(
         },
         to=sid
     )
+
+
+# Stop an active chat generation
+
+@sio.on("chat_stop")
+async def chat_stop(sid, data=None):
+
+    if not isinstance(data, dict):
+
+        return {
+            "accepted": False,
+            "message": "Invalid stop request."
+        }
+
+    request_id = data.get("request_id")
+
+    active_chat = active_chats.get(sid)
+
+    if not active_chat:
+
+        return {
+            "accepted": False,
+            "request_id": request_id,
+            "message": "No active chat request."
+        }
+
+    active_request_id, cancellation = active_chat
+
+    if request_id != active_request_id:
+
+        return {
+            "accepted": False,
+            "request_id": request_id,
+            "message": "Request ID does not match."
+        }
+
+    accepted = cancellation.cancel()
+
+    if not accepted:
+
+        return {
+            "accepted": False,
+            "request_id": request_id,
+            "message": "The response is already being finalized."
+        }
+
+    logger.info(
+        "Cancellation requested: %s",
+        request_id
+    )
+
+    return {
+        "accepted": True,
+        "request_id": request_id,
+        "message": "Stopping generation..."
+    }
 
 
 # Process real-time chat request
@@ -231,9 +302,16 @@ async def chat_start(sid, data=None):
 
         return
 
-    cancellation = Event()
+    cancellation = ChatCancellation()
 
-    active_chats[sid] = cancellation
+    active_chats[sid] = (
+        request_id,
+        cancellation
+    )
+
+    terminal_event = None
+    terminal_payload = None
+    disconnect_after = False
 
     try:
 
@@ -250,15 +328,14 @@ async def chat_start(sid, data=None):
             or user_id != session.get("user_id")
         ):
 
-            await send_chat_error(
-                sid,
-                request_id,
-                "Session expired. Please sign in again."
+            disconnect_after = True
+
+            raise HTTPException(
+                status_code=401,
+                detail="Session expired. Please sign in again."
             )
 
-            await sio.disconnect(sid)
-
-            return
+        cancellation.check()
 
         # Validate incoming chat payload
 
@@ -266,16 +343,12 @@ async def chat_start(sid, data=None):
 
         if not request.question.strip():
 
-            await send_chat_error(
-                sid,
-                request_id,
-                "Question cannot be empty."
+            raise HTTPException(
+                status_code=400,
+                detail="Question cannot be empty."
             )
 
-            return
-
-        if cancellation.is_set():
-            return
+        cancellation.check()
 
         await sio.emit(
             "chat_status",
@@ -293,11 +366,14 @@ async def chat_start(sid, data=None):
 
         async def emit_token(content):
 
-            if cancellation.is_set():
-                raise RuntimeError("Socket disconnected")
+            cancellation.check()
 
             if decode_access_token(token) != user_id:
-                raise RuntimeError("Socket session expired")
+
+                raise HTTPException(
+                    status_code=401,
+                    detail="Session expired. Please sign in again."
+                )
 
             await sio.emit(
                 "chat_token",
@@ -308,12 +384,13 @@ async def chat_start(sid, data=None):
                 to=sid
             )
 
+            cancellation.check()
+
         # Bridge synchronous Groq streaming to async Socket.IO
 
         def on_token(content: str):
 
-            if cancellation.is_set():
-                raise RuntimeError("Socket disconnected")
+            cancellation.check()
 
             if not content:
                 return
@@ -324,80 +401,102 @@ async def chat_start(sid, data=None):
             )
 
             try:
+
                 future.result(timeout=15)
 
             except Exception:
+
                 future.cancel()
+
                 raise
 
-        # Process RAG, memory and cache without blocking the event loop
+            cancellation.check()
+
+        # Process RAG, memory and cache in a separate thread
 
         result = await asyncio.to_thread(
             process_chat,
             request=request,
             user_id=user_id,
-            on_token=on_token
+            on_token=on_token,
+            cancellation=cancellation
         )
 
-        if cancellation.is_set():
-            return
+        cancellation.check()
 
-        # Recheck token before returning the complete answer
+        # Recheck authentication
 
         if decode_access_token(token) != user_id:
 
-            await send_chat_error(
-                sid,
-                request_id,
-                "Session expired. Please sign in again."
+            disconnect_after = True
+
+            raise HTTPException(
+                status_code=401,
+                detail="Session expired. Please sign in again."
             )
 
-            await sio.disconnect(sid)
+        # Protect final response delivery
 
-            return
+        cancellation.begin_commit()
 
-        # Return complete answer, sources and conversation metadata
+        terminal_event = "chat_complete"
 
-        await sio.emit(
-            "chat_complete",
-            {
-                **jsonable_encoder(result),
-                "request_id": request_id
-            },
-            to=sid
-        )
+        terminal_payload = {
+            **jsonable_encoder(result),
+            "request_id": request_id
+        }
 
         logger.info(
             "Streaming chat completed: %s",
             request_id
         )
 
+    # Handle user cancellation
+
+    except ChatCancelled:
+
+        logger.info(
+            "Chat generation cancelled: %s",
+            request_id
+        )
+
+        terminal_event = "chat_cancelled"
+
+        terminal_payload = {
+            "request_id": request_id,
+            "status": "cancelled",
+            "message": "Generation stopped by user."
+        }
+
     except ValidationError:
 
-        if not cancellation.is_set():
+        terminal_event = "chat_error"
 
-            await send_chat_error(
-                sid,
-                request_id,
+        terminal_payload = {
+            "request_id": request_id,
+            "message": (
                 "Invalid question or document selection."
             )
+        }
 
     except HTTPException as error:
 
-        if not cancellation.is_set():
+        if error.status_code == 401:
+            disconnect_after = True
 
-            message = (
-                error.detail
-                if error.status_code < 500
-                and isinstance(error.detail, str)
-                else "Unable to process question."
-            )
+        message = (
+            error.detail
+            if error.status_code < 500
+            and isinstance(error.detail, str)
+            else "Unable to process question."
+        )
 
-            await send_chat_error(
-                sid,
-                request_id,
-                message
-            )
+        terminal_event = "chat_error"
+
+        terminal_payload = {
+            "request_id": request_id,
+            "message": message
+        }
 
     except Exception:
 
@@ -405,17 +504,49 @@ async def chat_start(sid, data=None):
             "Streaming chat failed"
         )
 
-        if not cancellation.is_set():
+        terminal_event = "chat_error"
 
-            await send_chat_error(
-                sid,
-                request_id,
-                "Unable to generate a response."
-            )
+        terminal_payload = {
+            "request_id": request_id,
+            "message": "Unable to generate a response."
+        }
 
     finally:
 
-        cancellation.set()
+        # Cancellation takes priority over an ordinary error
 
-        if active_chats.get(sid) is cancellation:
+        if cancellation.is_cancelled():
+
+            terminal_event = "chat_cancelled"
+
+            terminal_payload = {
+                "request_id": request_id,
+                "status": "cancelled",
+                "message": "Generation stopped by user."
+            }
+
+        # Remove only this request from the active registry
+
+        current_chat = active_chats.get(sid)
+
+        if (
+            current_chat
+            and current_chat[0] == request_id
+            and current_chat[1] is cancellation
+        ):
+
             active_chats.pop(sid, None)
+
+        # Send the final event after request cleanup
+
+        if terminal_event and terminal_payload:
+
+            await sio.emit(
+                terminal_event,
+                terminal_payload,
+                to=sid
+            )
+
+        if disconnect_after:
+
+            await sio.disconnect(sid)

@@ -1,4 +1,5 @@
 import logging
+
 from typing import Callable
 
 from fastapi import APIRouter, HTTPException, Depends
@@ -6,6 +7,12 @@ from pydantic import BaseModel, Field
 
 from app.agents.chat_agent import process_question
 from app.routes.auth_routes import get_current_user
+
+from app.utils.cancellation import (
+    ChatCancellation,
+    ChatCancelled
+)
+
 from app.services.conversation_service import (
     create_conversation,
     get_owned_conversation,
@@ -46,14 +53,22 @@ def process_chat(
     request: ChatRequest,
     *,
     user_id: str,
-    on_token: Callable[[str], None] | None = None
+    on_token: Callable[[str], None] | None = None,
+    cancellation: ChatCancellation | None = None
 ) -> dict:
 
     try:
+
+        if cancellation is not None:
+            cancellation.check()
+
         question = request.question.strip()
 
         if not question:
-            raise ValueError("Question cannot be empty")
+
+            raise ValueError(
+                "Question cannot be empty"
+            )
 
         conversation_id = request.conversation_id
 
@@ -77,15 +92,24 @@ def process_chat(
                 []
             )
 
-        # Process question with optional streaming
+        if cancellation is not None:
+            cancellation.check()
+
+        # Process question with streaming and cancellation
 
         result = process_question(
             question=question,
             document_ids=request.document_ids,
             user_id=user_id,
             conversation_id=conversation_id,
-            on_token=on_token
+            on_token=on_token,
+            cancellation=cancellation
         )
+
+        # Prevent cancelled responses from being saved
+
+        if cancellation is not None:
+            cancellation.check()
 
         response_type = result.get("response_type")
 
@@ -97,6 +121,11 @@ def process_chat(
                 **result,
                 "conversation_id": conversation_id
             }
+
+        # Protect the database persistence stage
+
+        if cancellation is not None:
+            cancellation.begin_commit()
 
         # Create conversation when required
 
@@ -170,6 +199,14 @@ def process_chat(
                 "message_id"
             ]
         }
+
+    except ChatCancelled:
+
+        logger.info(
+            "Chat generation cancelled by user"
+        )
+
+        raise
 
     except HTTPException:
         raise
