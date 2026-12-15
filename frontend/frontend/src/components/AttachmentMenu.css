@@ -1,0 +1,84 @@
+.smart-attachment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.smart-attachment-menu {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 0;
+  width: 260px;
+  max-width: calc(100vw - 48px);
+  padding: 8px;
+  border: 1px solid #d5dfd7;
+  border-radius: 14px;
+  background: #faf9f1;
+  box-shadow: 0 12px 35px #0002;
+  z-index: 100;
+}
+
+.smart-attachment-heading {
+  padding: 9px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #688278;
+  letter-spacing: 0.4px;
+}
+
+.smart-attachment-menu > button {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  padding: 12px;
+  border: none;
+  background: transparent;
+  color: #155744;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.smart-attachment-menu > button:hover {
+  background: #e5efe7;
+}
+
+.smart-attachment-menu > button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.smart-attachment-menu button span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.smart-attachment-menu strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.smart-attachment-menu small {
+  font-size: 11px;
+  color: #74877c;
+}
+
+[data-theme="dark"] .smart-attachment-menu {
+  background: #18231d;
+  border-color: #3a4e41;
+}
+
+[data-theme="dark"] .smart-attachment-menu > button {
+  color: #a5d9bc;
+}
+
+[data-theme="dark"] .smart-attachment-menu > button:hover {
+  background: #263c30;
+}
+
+[data-theme="dark"] .smart-attachment-menu small,
+[data-theme="dark"] .smart-attachment-heading {
+  color: #a3b6aa;
+}

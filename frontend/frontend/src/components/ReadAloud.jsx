@@ -1,36 +1,37 @@
-
 import { useEffect, useRef, useState } from 'react'
-import { Volume2, Square } from 'lucide-react'
+import { Volume2, Square, Loader2 } from 'lucide-react'
+
+const API_URL = (
+  import.meta.env.VITE_API_URL ||
+  'http://127.0.0.1:8002'
+).replace(/\/+$/, '')
+
+const MAX_TEXT_LENGTH = 3000
 
 let activePlayback = null
 
-export default function ReadAloud({ text }) {
-  const [speaking, setSpeaking] = useState(false)
-  const utteranceRef = useRef(null)
+export default function ReadAloud({ text, token }) {
 
-  const supported =
-    'speechSynthesis' in window &&
-    'SpeechSynthesisUtterance' in window
+  const [status, setStatus] = useState('idle')
+  const [error, setError] = useState('')
 
-  const stopSpeaking = () => {
-    if (activePlayback === utteranceRef.current && activePlayback) {
-      activePlayback = null
-      window.speechSynthesis.cancel()
-    }
+  const playbackRef = useRef(null)
 
-    utteranceRef.current = null
-    setSpeaking(false)
-  }
+  const busy = status !== 'idle'
 
-  const handleSpeak = () => {
-    if (!supported || !text?.trim()) return
+  const handleSpeak = async () => {
 
-    if (speaking) {
-      stopSpeaking()
+    if (playbackRef.current) {
+      playbackRef.current.stop()
       return
     }
 
-    window.speechSynthesis.cancel()
+    if (!text?.trim()) return
+
+    if (!token) {
+      setError('Please sign in again.')
+      return
+    }
 
     const cleanText = text
       .replace(/<br\s*\/?>/gi, '. ')
@@ -40,66 +41,182 @@ export default function ReadAloud({ text }) {
 
     if (!cleanText) return
 
-    const utterance = new SpeechSynthesisUtterance(cleanText)
+    const characters = Array.from(cleanText)
 
-    utterance.lang = /[\u0900-\u097F]/.test(cleanText)
-      ? 'hi-IN'
-      : 'en-IN'
+    const speechText = characters
+      .slice(0, MAX_TEXT_LENGTH)
+      .join('')
 
-    utterance.rate = 1
-    utterance.pitch = 1
-    utterance.volume = 1
+    const notice =
+      characters.length > MAX_TEXT_LENGTH
+        ? 'Read the first 3000 characters? This sends that text to ElevenLabs.'
+        : 'Generate voice using ElevenLabs? This sends the answer text to ElevenLabs.'
 
-    utterance.onend = utterance.onerror = () => {
-      if (activePlayback === utterance) {
-        activePlayback = null
-      }
+    if (!window.confirm(notice)) return
 
-      if (utteranceRef.current === utterance) {
-        utteranceRef.current = null
-        setSpeaking(false)
-      }
-    }
+    activePlayback?.stop()
 
-    utteranceRef.current = utterance
-    activePlayback = utterance
+    setError('')
+    setStatus('loading')
 
-    setSpeaking(true)
-    window.speechSynthesis.speak(utterance)
-  }
+    const controller = new AbortController()
 
-  useEffect(() => {
-    return () => {
-      const utterance = utteranceRef.current
+    const job = {
+      audio: null,
+      url: null,
 
-      if (utterance) {
-        utterance.onend = null
-        utterance.onerror = null
+      stop(updateState = true) {
 
-        if (activePlayback === utterance) {
+        controller.abort()
+
+        if (job.audio) {
+          job.audio.onended = null
+          job.audio.onerror = null
+          job.audio.pause()
+          job.audio.removeAttribute('src')
+          job.audio.load()
+          job.audio = null
+        }
+
+        if (job.url) {
+          URL.revokeObjectURL(job.url)
+          job.url = null
+        }
+
+        if (activePlayback === job) {
           activePlayback = null
-          window.speechSynthesis.cancel()
+        }
+
+        if (playbackRef.current === job) {
+          playbackRef.current = null
+
+          if (updateState) {
+            setStatus('idle')
+          }
         }
       }
     }
-  }, [])
+
+    playbackRef.current = job
+    activePlayback = job
+
+    try {
+
+      const response = await fetch(
+        `${API_URL}/voice/speak`,
+        {
+          method: 'POST',
+
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+
+          body: JSON.stringify({
+            text: speechText
+          }),
+
+          signal: controller.signal
+        }
+      )
+
+      if (!response.ok) {
+
+        if (response.status === 401) {
+          throw new Error(
+            'Session expired. Please sign in again.'
+          )
+        }
+
+        throw new Error(
+          `Voice generation failed (${response.status}).`
+        )
+      }
+
+      const blob = await response.blob()
+
+      if (playbackRef.current !== job) return
+
+      if (!blob.size || !blob.type.startsWith('audio/')) {
+        throw new Error('Invalid audio response.')
+      }
+
+      job.url = URL.createObjectURL(blob)
+
+      job.audio = new Audio(job.url)
+
+      job.audio.onended = () => {
+        job.stop()
+      }
+
+      job.audio.onerror = () => {
+        if (playbackRef.current === job) {
+          job.stop()
+          setError('Audio playback failed.')
+        }
+      }
+
+      setStatus('speaking')
+
+      await job.audio.play()
+
+    } catch (err) {
+
+      if (playbackRef.current !== job) return
+
+      job.stop()
+
+      if (err.name !== 'AbortError') {
+        setError(
+          err.message || 'Voice service unavailable.'
+        )
+      }
+    }
+  }
+
+  useEffect(() => {
+
+    setStatus('idle')
+    setError('')
+
+    return () => {
+      playbackRef.current?.stop(false)
+    }
+
+  }, [text, token])
 
   return (
-    <button
-      type="button"
-      className="read-aloud-button"
-      onClick={handleSpeak}
-      disabled={!supported || !text?.trim()}
-      aria-pressed={speaking}
-      title={speaking ? 'Stop audio' : 'Read aloud'}
-    >
-      {speaking ? (
-        <Square size={15} />
-      ) : (
-        <Volume2 size={15} />
-      )}
+    <>
+      <button
+        type="button"
+        className="read-aloud-button"
+        onClick={handleSpeak}
+        disabled={!text?.trim()}
+        aria-pressed={busy}
+        title={busy ? 'Stop audio' : 'Read aloud with ElevenLabs'}
+      >
 
-      {speaking ? 'Stop audio' : 'Read aloud'}
-    </button>
+        {status === 'loading' ? (
+          <Loader2 size={15} />
+        ) : status === 'speaking' ? (
+          <Square size={15} />
+        ) : (
+          <Volume2 size={15} />
+        )}
+
+        {status === 'loading'
+          ? 'Generating voice...'
+          : status === 'speaking'
+            ? 'Stop audio'
+            : 'Read aloud'}
+
+      </button>
+
+      {error && (
+        <span role="alert" className="read-aloud-error">
+          {error}
+        </span>
+      )}
+    </>
   )
 }
