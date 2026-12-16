@@ -23,8 +23,14 @@ import socket from './services/socket'
 import { startChatStream } from './services/chatStream'
 import './App.css'
 
+
 const API_URL =
   import.meta.env.VITE_API_URL || 'http://127.0.0.1:8002'
+
+const MAX_PDF_SIZE_MB = Number(
+  import.meta.env.VITE_MAX_PDF_MB || 10
+)
+
 
 const cleanFilename = (name = '') =>
   name.replace(/^[a-f0-9]{32}_/, '')
@@ -1748,7 +1754,7 @@ function Dashboard({
 
     const validFiles = incoming.filter(file =>
       file.name.toLowerCase().endsWith('.pdf') &&
-      file.size <= 10 * 1024 * 1024
+      file.size <= MAX_PDF_SIZE_MB * 1024 * 1024
     )
 
     setFiles(previous => {
@@ -1766,7 +1772,7 @@ function Dashboard({
 
     setError(
       validFiles.length !== incoming.length
-        ? 'Only PDF files up to 10 MB are supported.'
+        ? `Only PDF files up to ${MAX_PDF_SIZE_MB} MB are supported.`
         : ''
     )
 

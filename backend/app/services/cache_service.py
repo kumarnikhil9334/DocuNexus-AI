@@ -1,3 +1,4 @@
+
 import logging
 from datetime import datetime, timezone
 
@@ -23,6 +24,20 @@ logger = logging.getLogger(__name__)
 
 SIMILARITY_THRESHOLD = 0.90
 
+CACHE_POLICY_VERSION = "document-only-v1"
+
+
+def build_cache_metadata(user_id, document_scope):
+    return {
+        "user_id": user_id,
+        "document_scope": document_scope,
+        "llm_provider": "groq",
+        "llm_model": GROQ_MODEL,
+        "embedding_provider": "pinecone",
+        "embedding_model": PINECONE_EMBEDDING_MODEL,
+        "cache_policy_version": CACHE_POLICY_VERSION
+    }
+
 
 def find_cached_answer(
     question_embedding,
@@ -36,16 +51,15 @@ def find_cached_answer(
     if len(question_embedding) != PINECONE_DIMENSION:
         raise ValueError("Invalid embedding dimensions")
 
-    namespace = get_namespace(user_id, "semantic-cache")
+    namespace = get_namespace(
+        user_id,
+        "semantic-cache"
+    )
 
-    cache_filter = {
-        "user_id": user_id,
-        "document_scope": document_scope,
-        "llm_provider": "groq",
-        "llm_model": GROQ_MODEL,
-        "embedding_provider": "pinecone",
-        "embedding_model": PINECONE_EMBEDDING_MODEL
-    }
+    cache_filter = build_cache_metadata(
+        user_id,
+        document_scope
+    )
 
     metadata_filter = {
         key: {"$eq": value}
@@ -79,9 +93,16 @@ def find_cached_answer(
             if record is None:
                 continue
 
+            answer = record.get("answer")
+            sources = record.get("sources")
+
+            # Do not return answers without document sources.
+            if not answer or not answer.strip() or not sources:
+                continue
+
             return {
-                "answer": record["answer"],
-                "sources": record["sources"],
+                "answer": answer,
+                "sources": sources,
                 "cached": True,
                 "similarity_score": score
             }
@@ -107,22 +128,22 @@ def save_to_cache(
     if len(question_embedding) != PINECONE_DIMENSION:
         raise ValueError("Invalid embedding dimensions")
 
-    if not answer or not sources:
+    # Cache only answers containing document sources.
+    if not answer or not answer.strip() or not sources:
         return
 
     cache_object_id = ObjectId()
     cache_id = str(cache_object_id)
 
-    namespace = get_namespace(user_id, "semantic-cache")
+    namespace = get_namespace(
+        user_id,
+        "semantic-cache"
+    )
 
-    metadata = {
-        "user_id": user_id,
-        "document_scope": document_scope,
-        "llm_provider": "groq",
-        "llm_model": GROQ_MODEL,
-        "embedding_provider": "pinecone",
-        "embedding_model": PINECONE_EMBEDDING_MODEL
-    }
+    metadata = build_cache_metadata(
+        user_id,
+        document_scope
+    )
 
     record = {
         "_id": cache_object_id,
@@ -156,7 +177,10 @@ def save_to_cache(
         logger.exception("Failed to save semantic cache")
 
         try:
-            delete_vectors([cache_id], namespace)
+            delete_vectors(
+                [cache_id],
+                namespace
+            )
 
         except Exception:
             logger.exception("Cache vector cleanup failed")

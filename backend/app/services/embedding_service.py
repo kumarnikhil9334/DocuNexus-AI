@@ -1,19 +1,34 @@
-from app.services.pinecone_embedding_service import generate_embedding
+
+from app.services.pinecone_embedding_service import (
+    generate_embeddings
+)
 
 
-def embed_chunks(chunks: list[str]) -> list[dict]:
-    results = []
+def embed_chunks(
+    chunks: list[str],
+    start_chunk_id: int = 1
+) -> list[dict]:
 
-    for index, chunk in enumerate(chunks):
-        vector = generate_embedding(
-            chunk,
-            input_type="passage"
-        )
+    if not chunks:
+        return []
 
-        results.append({
-            "chunk_id": index + 1,
+    if start_chunk_id < 1:
+        raise ValueError("Invalid starting chunk ID")
+
+    vectors = generate_embeddings(
+        texts=chunks,
+        input_type="passage"
+    )
+
+    if len(vectors) != len(chunks):
+        raise ValueError("Embedding count mismatch")
+
+    return [
+        {
+            "chunk_id": start_chunk_id + index,
             "text": chunk,
             "embedding": vector
-        })
-
-    return results
+        }
+        for index, (chunk, vector)
+        in enumerate(zip(chunks, vectors))
+    ]
