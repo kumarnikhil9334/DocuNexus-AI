@@ -407,3 +407,89 @@
     transition: none;
   }
 }
+/* SMART SCANNER - FINAL THEME POLISH */
+
+.ocr-scanner-dialog {
+  max-height: 85dvh;
+}
+
+.ocr-scanner-body {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ocr-border) transparent;
+}
+
+.ocr-upload-area:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--ocr-accent);
+}
+
+.ocr-scan-button:hover:not(:disabled) {
+  background: #206d55;
+}
+
+.ocr-secondary-button:hover:not(:disabled),
+.ocr-copy-button:hover:not(:disabled) {
+  background: var(--ocr-card);
+  border-color: var(--ocr-accent);
+}
+
+/* Dark Mode */
+
+[data-theme="dark"] .ocr-scanner-trigger:hover:not(:disabled) {
+  background: #294638;
+  color: #b1e8cb;
+  border-color: #78c6a7;
+}
+
+[data-theme="dark"] .ocr-header-icon {
+  background: #234b3a;
+  color: #edbd62;
+}
+
+[data-theme="dark"] .ocr-scan-button {
+  background: #8bd6b2;
+  color: #102e25;
+}
+
+[data-theme="dark"] .ocr-scan-button:hover:not(:disabled) {
+  background: #a6e6c7;
+}
+
+[data-theme="dark"] .ocr-error {
+  color: #ffb3aa;
+  background: #41282a;
+  border-color: #704247;
+}
+
+/* Mobile Layout */
+
+@media (max-width: 540px) {
+
+  .ocr-scanner-dialog {
+    width: calc(100vw - 20px);
+    max-height: 90dvh;
+    border-radius: 16px;
+  }
+
+  .ocr-header-info {
+    gap: 10px;
+  }
+
+  .ocr-header-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .ocr-upload-area {
+    min-height: 135px;
+  }
+
+  .ocr-stats strong {
+    font-size: 20px;
+  }
+
+  .ocr-close-button {
+    flex-shrink: 0;
+  }
+
+}

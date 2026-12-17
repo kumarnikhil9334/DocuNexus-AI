@@ -1,4 +1,4 @@
-# API Keys and Credentials
+# Secrets
 .env
 .env.*
 !.env.example
@@ -15,15 +15,11 @@ node_modules/
 dist/
 .vite/
 
-# Private Documents
+# Private documents
 uploads/
 *.pdf
 
-# Logs and IDE
+# Other files
 *.log
 .vscode/
 .idea/
-
-# System Files
-.DS_Store
-Thumbs.db

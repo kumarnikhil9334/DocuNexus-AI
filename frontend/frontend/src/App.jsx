@@ -1,3 +1,4 @@
+import ThemeToggle from './components/ThemeToggle'
 import ReadAloud from './components/ReadAloud'
 import VoiceInput from './components/VoiceInput'
 import OCRScanner from './components/OCRScanner'
@@ -9,20 +10,19 @@ import {
   PanelLeftClose, PanelLeftOpen, GitCompare,
   ScanSearch, BarChart3, AlertCircle, LoaderCircle,
   RefreshCw, X, LogOut, MessageSquare, History,
-  Pencil, Trash2, Sun, Moon, MoreHorizontal,
+  Pencil, Trash2, MoreHorizontal,
   UploadCloud, ChevronDown, Square, Settings,
-  Headphones, Volume2, Mic, MicOff, PhoneOff
+  Headphones, Mic, MicOff, PhoneOff,
+  Plus, HelpCircle
 } from 'lucide-react'
 
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-
 import Login from './components/Login'
 import KnowledgeRepository from './components/KnowledgeRepository'
 import socket from './services/socket'
 import { startChatStream } from './services/chatStream'
 import './App.css'
-
 
 const API_URL =
   import.meta.env.VITE_API_URL || 'http://127.0.0.1:8002'
@@ -30,7 +30,6 @@ const API_URL =
 const MAX_PDF_SIZE_MB = Number(
   import.meta.env.VITE_MAX_PDF_MB || 10
 )
-
 
 const cleanFilename = (name = '') =>
   name.replace(/^[a-f0-9]{32}_/, '')
@@ -66,32 +65,14 @@ const suggestions = [
 
 function NexusLogo({ size = 40 }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M10 3H29L40 14V45H10V3Z"
-        fill="#103F32"
-        stroke="#F5AA23"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-
-      <path
-        d="M29 3V14H40L29 3Z"
-        fill="#F5AA23"
-      />
-
-      <path
-        d="M18 23L31 20L25 35L18 23Z"
-        stroke="#F5AA23"
-        strokeWidth="1.8"
-      />
-
+    <svg width={size} height={size} viewBox="0 0 48 48"
+      fill="none" aria-hidden="true">
+      <path d="M10 3H29L40 14V45H10V3Z"
+        fill="#103F32" stroke="#F5AA23"
+        strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M29 3V14H40L29 3Z" fill="#F5AA23" />
+      <path d="M18 23L31 20L25 35L18 23Z"
+        stroke="#F5AA23" strokeWidth="1.8" />
       <circle cx="18" cy="23" r="3.5" fill="#F5AA23" />
       <circle cx="31" cy="20" r="3.5" fill="#F5AA23" />
       <circle cx="25" cy="35" r="3.5" fill="#F5AA23" />
@@ -99,80 +80,468 @@ function NexusLogo({ size = 40 }) {
   )
 }
 
+// PREMIUM WORKSPACE STYLES
+
+const premiumWorkspaceStyles = `
+  .app-shell .dn-avatar {
+    display:inline-block;
+    position:relative;
+    flex:0 0 auto;
+    width:var(--dn-size,72px);
+    height:var(--dn-size,72px);
+    isolation:isolate;
+    vertical-align:middle;
+  }
+  .app-shell .dn-avatar-head {
+    position:absolute;
+    z-index:2;
+    left:16%;
+    top:17%;
+    width:68%;
+    height:66%;
+    background:linear-gradient(145deg,#26785d,#124536);
+    border:1px solid #398c70;
+    border-radius:34%;
+    box-shadow:inset 0 1px 0 #ffffff30,0 3px 7px #122d2422;
+  }
+  .app-shell .dn-avatar-face {
+    position:absolute;
+    inset:22% 14% 20%;
+    border-radius:33%;
+    background:#edf5e6;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:23%;
+  }
+  .app-shell .dn-avatar-eye {
+    width:13%;
+    height:37%;
+    background:#174535;
+    border-radius:10px;
+    animation:dn-blink 5s infinite;
+  }
+  .app-shell .dn-avatar-mouth {
+    position:absolute;
+    width:22%;
+    height:17%;
+    left:39%;
+    bottom:10%;
+    border-bottom:2px solid #174535;
+    border-radius:0 0 12px 12px;
+  }
+  .app-shell .dn-avatar-antenna {
+    position:absolute;
+    left:48%;
+    width:4%;
+    height:16%;
+    top:5%;
+    background:#c4a468;
+    border-radius:10px;
+  }
+  .app-shell .dn-avatar-antenna::before {
+    content:'';
+    position:absolute;
+    width:240%;
+    aspect-ratio:1;
+    left:-70%;
+    top:-15%;
+    background:#d9bd87;
+    border-radius:50%;
+  }
+  .app-shell .dn-avatar-hand {
+    position:absolute;
+    z-index:1;
+    top:39%;
+    width:15%;
+    height:32%;
+    border-radius:40%;
+    background:#2f7d60;
+    border:1px solid #3f886e;
+    transform-origin:50% 88%;
+  }
+  .app-shell .dn-avatar-hand.left {
+    left:3%;
+    transform:rotate(-43deg);
+  }
+  .app-shell .dn-avatar-hand.right {
+    right:3%;
+    transform:rotate(43deg);
+  }
+  .app-shell .dn-avatar-wave .left {
+    animation:dn-wave-left 1.25s ease-in-out 2;
+  }
+  .app-shell .dn-avatar-wave .right {
+    animation:dn-wave-right 1.25s ease-in-out 2;
+  }
+  .app-shell .dn-avatar-think .dn-avatar-head {
+    animation:dn-think 1.8s ease-in-out infinite;
+  }
+  .app-shell .dn-avatar-think .right {
+    z-index:3;
+    top:52%;
+    right:13%;
+    transform:rotate(-35deg);
+  }
+  .app-shell .dn-avatar-write .right {
+    z-index:3;
+    top:48%;
+    right:12%;
+    animation:dn-write .45s ease-in-out infinite alternate;
+  }
+  .app-shell .dn-avatar-write .right::after {
+    content:'';
+    position:absolute;
+    width:24%;
+    height:88%;
+    top:-32%;
+    left:60%;
+    background:#d5b575;
+    border-radius:2px;
+    transform:rotate(27deg);
+  }
+  .app-shell .dn-avatar-speaking .dn-avatar-mouth {
+    border:0;
+    background:#174535;
+    border-radius:50%;
+    animation:dn-talk .32s infinite alternate;
+  }
+  .app-shell .dn-avatar-read .dn-avatar-head {
+    animation:dn-think 2.3s ease-in-out infinite;
+  }
+  .app-shell .dn-avatar-read .dn-avatar-paper {
+    position:absolute;
+    z-index:3;
+    width:32%;
+    height:26%;
+    left:35%;
+    bottom:5%;
+    border:1px solid #c7aa70;
+    border-radius:3px;
+    background:#fffdf4;
+    box-shadow:0 2px 3px #143e3320;
+  }
+  .app-shell .dn-avatar-static * {
+    animation:none!important;
+  }
+  @keyframes dn-blink {
+    0%,94%,100% {transform:scaleY(1)}
+    97% {transform:scaleY(.18)}
+  }
+  @keyframes dn-wave-left {
+    0%,100% {transform:rotate(-43deg)}
+    45% {transform:rotate(-142deg)}
+    70% {transform:rotate(-102deg)}
+  }
+  @keyframes dn-wave-right {
+    0%,100% {transform:rotate(43deg)}
+    45% {transform:rotate(142deg)}
+    70% {transform:rotate(102deg)}
+  }
+  @keyframes dn-think {
+    0%,100% {transform:rotate(0)}
+    50% {transform:rotate(-9deg)}
+  }
+  @keyframes dn-write {
+    from {transform:rotate(-18deg)}
+    to {transform:rotate(20deg)}
+  }
+  @keyframes dn-talk {
+    from {transform:scaleY(.4)}
+    to {transform:scaleY(1.3)}
+  }
+  .app-shell .dn-welcome-hero {
+    --dn-x:50%;
+    --dn-y:35%;
+    position:relative;
+    isolation:isolate;
+    padding:20px 12px 24px;
+    background:transparent;
+  }
+  .app-shell .dn-welcome-hero::before {
+    content:'';
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    border-radius:24px;
+    background:radial-gradient(
+      ellipse at var(--dn-x) var(--dn-y),
+      #91bca51c,
+      transparent 66%
+    );
+  }
+  .app-shell .dn-welcome-hero.dn-no-motion::before {
+    background:none;
+  }
+  .app-shell .dn-welcome-hero h1 {
+    font-size:clamp(27px,3.2vw,43px);
+    line-height:1.14;
+    letter-spacing:-1.4px;
+    color:#193c30;
+    margin:12px 0;
+  }
+  .app-shell .dn-welcome-hero h1 span {
+    display:block;
+    color:#227257;
+  }
+  .app-shell .dn-welcome-hero p {color:#52685d}
+  [data-theme='dark'] .app-shell .dn-welcome-hero h1 {color:#edf4ef}
+  [data-theme='dark'] .app-shell .dn-welcome-hero h1 span {color:#8fcdae}
+  [data-theme='dark'] .app-shell .dn-welcome-hero p {color:#bdcdc3}
+  .app-shell .dn-guide {
+    margin:10px 0 20px;
+    border:1px solid #a8bdb477;
+    border-radius:14px;
+    padding:18px;
+    text-align:left;
+    width:100%;
+  }
+  .app-shell .dn-guide-header {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    margin-bottom:12px;
+  }
+  .app-shell .dn-guide-dismiss {
+    background:none;
+    border:0;
+    color:inherit;
+    padding:6px;
+    cursor:pointer;
+  }
+  .app-shell .dn-guide-row {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:9px 0;
+    text-align:left;
+  }
+  .app-shell .dn-guide-row strong {
+    display:block;
+    margin-bottom:3px;
+    font-size:13px;
+  }
+  .app-shell .dn-guide-row small {
+    font-size:12px;
+    opacity:.82;
+    line-height:1.5;
+  }
+  .app-shell .dn-guide-icon {
+    color:#247256;
+    background:#deece3;
+    border-radius:8px;
+    padding:8px;
+    display:grid;
+    place-items:center;
+    flex:none;
+  }
+  .app-shell .dn-guide-action {
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    margin-top:12px;
+    border:0;
+    background:#145641;
+    color:#fff;
+    border-radius:8px;
+    padding:10px 15px;
+    font:inherit;
+    cursor:pointer;
+  }
+  .app-shell .dn-guide-action:disabled {
+    opacity:.6;
+    cursor:not-allowed;
+  }
+  .app-shell .dn-new-chat {
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:9px;
+    border:1px solid #c4a96e99;
+    background:transparent;
+    color:#eed69d;
+    padding:11px 12px;
+    margin-bottom:18px;
+    border-radius:8px;
+    font:inherit;
+    font-weight:650;
+    cursor:pointer;
+  }
+  .app-shell .dn-new-chat:hover:not(:disabled) {
+    background:#ffffff12;
+  }
+  .app-shell .dn-new-chat:disabled {
+    opacity:.5;
+    cursor:not-allowed;
+  }
+  .app-shell .dn-pref-row {
+    display:grid;gap:8px;margin:14px 0;font-size:13px;
+  }
+  .app-shell .dn-pref-check {
+    display:flex;align-items:center;gap:9px;font-size:13px;margin-top:15px;
+  }
+  .app-shell .dn-pref-row select {
+    width:100%;min-height:38px;
+  }
+  .app-shell .dn-thinking {
+    display:flex;align-items:center;gap:9px;
+  }
+  .app-shell .dn-usage-grid {
+    margin:12px 0;
+  }
+  @media(prefers-reduced-motion:reduce) {
+    .app-shell .dn-avatar * {animation:none!important}
+    .app-shell .dn-welcome-hero::before {background:none}
+  }
+`
+
+// ANIMATED NEXUS ASSISTANT
+
+function NexusAvatar({
+  state = 'idle',
+  size = 72,
+  animated = true
+}) {
+  const phase = [
+    'wave', 'think', 'write', 'read', 'speaking'
+  ].includes(state) ? state : 'idle'
+
+  return (
+    <span
+      className={`dn-avatar dn-avatar-${phase}${animated ? '' : ' dn-avatar-static'}`}
+      style={{ '--dn-size': `${size}px` }}
+      aria-hidden="true"
+    >
+      <span className="dn-avatar-antenna" />
+      <span className="dn-avatar-hand left" />
+      <span className="dn-avatar-hand right" />
+      <span className="dn-avatar-head">
+        <span className="dn-avatar-face">
+          <span className="dn-avatar-eye" />
+          <span className="dn-avatar-eye" />
+          <span className="dn-avatar-mouth" />
+        </span>
+      </span>
+      {phase === 'read' && <span className="dn-avatar-paper" />}
+    </span>
+  )
+}
+
+// FIRST-TIME USER GUIDE
+
+function WelcomeGuide({ busy, onUpload, onDismiss }) {
+  return (
+    <section className="dn-guide" aria-label="Getting started">
+      <div className="dn-guide-header">
+        <strong>Get started with DocuNexus</strong>
+        <button type="button"
+          className="dn-guide-dismiss"
+          aria-label="Dismiss getting started guide"
+          onClick={onDismiss}>
+          <X size={18} />
+        </button>
+      </div>
+
+      <div className="dn-guide-row">
+        <span className="dn-guide-icon"><FileText size={18} /></span>
+        <div>
+          <strong>Add your first PDF</strong>
+          <small>Build your personal knowledge base.</small>
+        </div>
+      </div>
+
+      <div className="dn-guide-row">
+        <span className="dn-guide-icon"><ScanSearch size={18} /></span>
+        <div>
+          <strong>Scan a document</strong>
+          <small>Use the scanner in the header to extract text from PDFs or images.</small>
+        </div>
+      </div>
+
+      <div className="dn-guide-row">
+        <span className="dn-guide-icon"><MessageSquare size={18} /></span>
+        <div>
+          <strong>Ask your first question</strong>
+          <small>Get answers grounded in the documents you uploaded.</small>
+        </div>
+      </div>
+
+      <button type="button"
+        className="dn-guide-action"
+        disabled={busy}
+        onClick={onUpload}>
+        <Plus size={17} /> Add a PDF
+      </button>
+    </section>
+  )
+}
+
 // WELCOME SCREEN
 
-function WelcomeScreen({ user, busy, onSuggestion }) {
+function WelcomeScreen({
+  user, busy, uploading, animated,
+  showGuide, onSuggestion, onUpload, onDismissGuide
+}) {
+  const firstName = user?.name?.trim().split(/\s+/)[0] || 'there'
+
+  const moveGlow = event => {
+    if (!animated || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const element = event.currentTarget
+    const bounds = element.getBoundingClientRect()
+    if (!bounds.width || !bounds.height) return
+    element.style.setProperty('--dn-x', `${(event.clientX - bounds.left) / bounds.width * 100}%`)
+    element.style.setProperty('--dn-y', `${(event.clientY - bounds.top) / bounds.height * 100}%`)
+  }
+
+  const resetGlow = event => {
+    event.currentTarget.style.setProperty('--dn-x', '50%')
+    event.currentTarget.style.setProperty('--dn-y', '35%')
+  }
+
   return (
     <section className="welcome">
-      <div className="welcome-hero">
-
-        <div className="hero-art">
-          <div className="hero-orbit orbit-one" />
-          <div className="hero-orbit orbit-two" />
-
-          <span className="orbit-node node-one" />
-          <span className="orbit-node node-two" />
-          <span className="orbit-node node-three" />
-
-          <div className="welcome-logo">
-            <NexusLogo size={76} />
-          </div>
-        </div>
-
-        <div className="welcome-tag">
-          <Sparkles size={13} />
-          YOUR INTELLIGENCE STUDIO
-        </div>
-
+      <div
+        className={`welcome-hero dn-welcome-hero${animated ? '' : ' dn-no-motion'}`}
+        onPointerMove={moveGlow}
+        onPointerLeave={resetGlow}
+      >
+        <NexusAvatar
+          state={uploading ? 'read' : 'wave'}
+          size={82}
+          animated={animated}
+        />
         <h1>
-          Beyond Documents.
-          <span>Into Intelligence.</span>
+          {showGuide ? `Welcome, ${firstName}.` : `Hello, ${firstName}.`}
+          <span>Your knowledge. Your answers.</span>
         </h1>
-
-        <p>
-          Welcome, {user?.name?.split(' ')[0] || 'User'}.
-          Discover meaningful insights across your documents.
-        </p>
-
-        <div className="hero-features">
-          <span>
-            <Database size={14} /> Vector Search
-          </span>
-
-          <span>
-            <Zap size={14} /> Semantic Cache
-          </span>
-
-          <span>
-            <History size={14} /> Chat Memory
-          </span>
-        </div>
-
+        <p>Ask questions, discover insights and explore your documents.</p>
       </div>
 
-      <div className="quick-actions-heading">
-        Explore your knowledge
-      </div>
+      {showGuide && (
+        <WelcomeGuide
+          busy={busy}
+          onUpload={onUpload}
+          onDismiss={onDismissGuide}
+        />
+      )}
 
       <div className="suggestions">
         {suggestions.map(item => {
           const Icon = item.icon
-
           return (
-            <button
-              type="button"
+            <button type="button"
               className="suggestion-card"
               key={item.title}
               disabled={busy}
-              onClick={() => onSuggestion(item)}
-            >
+              onClick={() => onSuggestion(item)}>
               <div className="suggestion-icon">
                 <Icon size={21} />
               </div>
-
               <strong>{item.title}</strong>
               <small>{item.description}</small>
-
               <span className="suggestion-arrow">
                 <ArrowUpRight size={16} />
               </span>
@@ -191,26 +560,25 @@ function ChatMessage({
   token,
   copied,
   onCopy,
-  streaming = false
+  streaming = false,
+  animated = true
 }) {
   const isAssistant = message.role === 'assistant'
 
   return (
     <article className={`message ${message.role}`}>
-
       <div className="avatar">
         {isAssistant
-          ? <NexusLogo size={29} />
+          ? <NexusAvatar
+              state={streaming ? 'write' : 'idle'}
+              size={34}
+              animated={animated}
+            />
           : <User size={19} />}
       </div>
-
       <div className="message-content">
-
         <div className="message-heading">
-
-          <strong>
-            {isAssistant ? 'DocuNexus AI' : 'You'}
-          </strong>
+          <strong>{isAssistant ? 'DocuNexus AI' : 'You'}</strong>
 
           {streaming && (
             <span className="rag-badge">
@@ -221,31 +589,24 @@ function ChatMessage({
 
           {isAssistant && message.cached && (
             <span className="cache-badge">
-              <Zap size={12} />
-              Cache Hit
+              <Zap size={12} /> Cache Hit
             </span>
           )}
 
-          {isAssistant &&
-            !message.cached &&
-            message.responseType === 'rag' && (
-              <span className="rag-badge">
-                <Sparkles size={12} />
-                RAG Response
-              </span>
-            )}
+          {isAssistant && !message.cached && message.responseType === 'rag' && (
+            <span className="rag-badge">
+              <Sparkles size={12} /> RAG Response
+            </span>
+          )}
 
           {message.contextUsed && (
             <span className="rag-badge">
-              <History size={12} />
-              Context Used
+              <History size={12} /> Context Used
             </span>
           )}
-
         </div>
 
         <div className="answer-text">
-
           {isAssistant ? (
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
               {message.content}
@@ -253,82 +614,51 @@ function ChatMessage({
           ) : message.content}
 
           {streaming && (
-            <span
-              className="streaming-cursor"
-              aria-hidden="true"
-            >
+            <span className="streaming-cursor" aria-hidden="true">
               ▍
             </span>
           )}
-
         </div>
 
         {message.sources?.length > 0 && (
           <details className="sources">
-
             <summary>
               <FileText size={16} />
               Retrieved sources ({message.sources.length})
               <ChevronDown size={15} />
             </summary>
-
             <div className="source-list">
-
               {message.sources.map((source, index) => (
                 <div className="source-card" key={index}>
-
                   <div className="source-icon">
                     <FileText size={19} />
                   </div>
-
                   <div>
-                    <strong>
-                      {cleanFilename(source.filename)}
-                    </strong>
-
+                    <strong>{cleanFilename(source.filename)}</strong>
                     <small>
                       Chunk {source.chunk_id}
-
                       {source.score != null &&
-                        ` · Similarity: ${Number(
-                          source.score
-                        ).toFixed(3)}`}
+                        ` · Similarity: ${Number(source.score).toFixed(3)}`}
                     </small>
                   </div>
-
                 </div>
               ))}
-
             </div>
-
           </details>
         )}
 
         {isAssistant && !streaming && (
           <div className="message-actions">
-
-            <button
-              type="button"
+            <button type="button"
               className="copy-button"
-              onClick={onCopy}
-            >
-              {copied
-                ? <Check size={15} />
-                : <Copy size={15} />}
-
+              onClick={onCopy}>
+              {copied ? <Check size={15} /> : <Copy size={15} />}
               {copied ? 'Copied' : 'Copy answer'}
             </button>
-
-            <ReadAloud
-              text={message.content}
-              token={token}
-            />
-
+            <ReadAloud text={message.content} token={token} />
           </div>
         )}
-
       </div>
-
     </article>
   )
 }
@@ -336,24 +666,15 @@ function ChatMessage({
 // LIVE VOICE CONVERSATION
 
 function LiveVoiceMode({
-  token,
-  disabled,
-  language,
-  autoSpeak,
-  onAsk,
-  onStop,
-  onSessionChange
+  token, disabled, language, autoSpeak,
+  animated = true, onAsk, onStop, onSessionChange
 }) {
   const dialogRef = useRef(null)
   const sessionRef = useRef(null)
 
   const latest = useRef({
-    token,
-    language,
-    autoSpeak,
-    onAsk,
-    onStop,
-    onSessionChange
+    token, language, autoSpeak,
+    onAsk, onStop, onSessionChange
   })
 
   const [phase, setPhase] = useState('idle')
@@ -364,35 +685,21 @@ function LiveVoiceMode({
 
   useEffect(() => {
     latest.current = {
-      token,
-      language,
-      autoSpeak,
-      onAsk,
-      onStop,
-      onSessionChange
+      token, language, autoSpeak,
+      onAsk, onStop, onSessionChange
     }
-  }, [
-    token,
-    language,
-    autoSpeak,
-    onAsk,
-    onStop,
-    onSessionChange
-  ])
+  }, [token, language, autoSpeak, onAsk, onStop, onSessionChange])
 
-  const isCurrent = session =>
-    sessionRef.current === session
+  const isCurrent = session => sessionRef.current === session
 
   const setSessionPhase = (session, value) => {
     if (!isCurrent(session)) return
-
     session.phase = value
     setPhase(value)
   }
 
   const releaseRecognition = session => {
     const recognition = session.recognition
-
     session.recognition = null
 
     if (recognition) {
@@ -400,7 +707,6 @@ function LiveVoiceMode({
       recognition.onend = null
       recognition.onerror = null
       recognition.onstart = null
-
       try {
         recognition.abort()
       } catch {
@@ -429,13 +735,11 @@ function LiveVoiceMode({
 
   const disposeSession = (requestStop = true) => {
     const session = sessionRef.current
-
     sessionRef.current = null
 
     if (!session) return
 
     clearTimeout(session.timer)
-
     releaseRecognition(session)
     releaseAudio(session)
 
@@ -450,11 +754,9 @@ function LiveVoiceMode({
 
   const endSession = () => {
     disposeSession()
-
     setPhase('idle')
     setMuted(false)
     setNotice('')
-
     latest.current.onSessionChange(false)
 
     if (dialogRef.current?.open) {
@@ -471,16 +773,12 @@ function LiveVoiceMode({
     }
 
     if (session.turns >= 8) {
-      setNotice(
-        'Demo session complete. End and start a new session to continue.'
-      )
-
+      setNotice('Demo session complete. End and start a new session to continue.')
       setSessionPhase(session, 'paused')
       return
     }
 
     setSessionPhase(session, 'ready')
-
     clearTimeout(session.timer)
 
     session.timer = setTimeout(
@@ -511,9 +809,7 @@ function LiveVoiceMode({
     }
 
     const controller = new AbortController()
-
     session.controller = controller
-
     setSessionPhase(session, 'synthesizing')
 
     try {
@@ -525,17 +821,13 @@ function LiveVoiceMode({
             Authorization: `Bearer ${latest.current.token}`,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            text: cleaned
-          }),
+          body: JSON.stringify({ text: cleaned }),
           signal: controller.signal
         }
       )
 
       if (!response.ok) {
-        throw new Error(
-          'Voice generation failed. Check your ElevenLabs credits or connection.'
-        )
+        throw new Error('Voice generation failed. Check your ElevenLabs credits or connection.')
       }
 
       const blob = await response.blob()
@@ -547,44 +839,27 @@ function LiveVoiceMode({
       ) return
 
       if (!blob.size || !blob.type.startsWith('audio/')) {
-        throw new Error(
-          'The voice server did not return audio.'
-        )
+        throw new Error('The voice server did not return audio.')
       }
 
       session.url = URL.createObjectURL(blob)
-
       const audio = new Audio(session.url)
-
       session.audio = audio
 
       audio.onended = () => {
-        if (
-          !isCurrent(session) ||
-          session.audio !== audio
-        ) return
-
+        if (!isCurrent(session) || session.audio !== audio) return
         releaseAudio(session)
         listenAgain(session)
       }
 
       audio.onerror = () => {
-        if (
-          !isCurrent(session) ||
-          session.audio !== audio
-        ) return
-
+        if (!isCurrent(session) || session.audio !== audio) return
         releaseAudio(session)
-
-        setNotice(
-          'Audio playback failed. Resume or close and use Read aloud.'
-        )
-
+        setNotice('Audio playback failed. Resume or close and use Read aloud.')
         setSessionPhase(session, 'paused')
       }
 
       setSessionPhase(session, 'speaking')
-
       await audio.play()
 
     } catch (error) {
@@ -595,11 +870,7 @@ function LiveVoiceMode({
       ) return
 
       releaseAudio(session)
-
-      setNotice(
-        error.message || 'Voice playback failed.'
-      )
-
+      setNotice(error.message || 'Voice playback failed.')
       setSessionPhase(session, 'paused')
     }
   }
@@ -610,9 +881,7 @@ function LiveVoiceMode({
     setTranscript(question)
     setAnswer('')
     setNotice('')
-
     setSessionPhase(session, 'thinking')
-
     session.turns += 1
     session.skipAnswer = false
 
@@ -623,26 +892,19 @@ function LiveVoiceMode({
 
       if (session.skipAnswer || !result) {
         if (!session.skipAnswer) {
-          setNotice(
-            'No completed response. Close the voice window and check the chat.'
-          )
+          setNotice('No completed response. Close the voice window and check the chat.')
         }
-
         setSessionPhase(session, 'paused')
         return
       }
 
       setAnswer(result)
-
       await speakAnswer(session, result)
 
     } catch (error) {
       if (!isCurrent(session)) return
 
-      setNotice(
-        error.message || 'Unable to complete your question.'
-      )
-
+      setNotice(error.message || 'Unable to complete your question.')
       setSessionPhase(session, 'paused')
     }
   }
@@ -660,18 +922,13 @@ function LiveVoiceMode({
       window.webkitSpeechRecognition
 
     if (!Recognition) {
-      setNotice(
-        'Voice recognition is unavailable in this browser.'
-      )
-
+      setNotice('Voice recognition is unavailable in this browser.')
       setSessionPhase(session, 'paused')
       return
     }
 
     clearTimeout(session.timer)
-
     releaseRecognition(session)
-
     setTranscript('')
     setNotice('')
 
@@ -679,9 +936,7 @@ function LiveVoiceMode({
 
     try {
       const recognition = new Recognition()
-
       session.recognition = recognition
-
       recognition.lang = latest.current.language
       recognition.continuous = false
       recognition.interimResults = false
@@ -689,19 +944,13 @@ function LiveVoiceMode({
       setSessionPhase(session, 'starting')
 
       recognition.onstart = () => {
-        if (
-          isCurrent(session) &&
-          session.recognition === recognition
-        ) {
+        if (isCurrent(session) && session.recognition === recognition) {
           setSessionPhase(session, 'listening')
         }
       }
 
       recognition.onresult = event => {
-        if (
-          !isCurrent(session) ||
-          session.recognition !== recognition
-        ) return
+        if (!isCurrent(session) || session.recognition !== recognition) return
 
         for (
           let index = event.resultIndex;
@@ -709,8 +958,7 @@ function LiveVoiceMode({
           index++
         ) {
           if (event.results[index].isFinal) {
-            finalText +=
-              ' ' + event.results[index][0].transcript
+            finalText += ' ' + event.results[index][0].transcript
           }
         }
 
@@ -718,10 +966,7 @@ function LiveVoiceMode({
       }
 
       recognition.onerror = event => {
-        if (
-          !isCurrent(session) ||
-          session.recognition !== recognition
-        ) return
+        if (!isCurrent(session) || session.recognition !== recognition) return
 
         releaseRecognition(session)
 
@@ -735,10 +980,7 @@ function LiveVoiceMode({
       }
 
       recognition.onend = () => {
-        if (
-          !isCurrent(session) ||
-          session.recognition !== recognition
-        ) return
+        if (!isCurrent(session) || session.recognition !== recognition) return
 
         session.recognition = null
 
@@ -748,9 +990,7 @@ function LiveVoiceMode({
           setSessionPhase(session, 'paused')
 
           if (!session.muted) {
-            setNotice(
-              'No speech detected. Click Resume.'
-            )
+            setNotice('No speech detected. Click Resume.')
           }
 
           return
@@ -763,12 +1003,8 @@ function LiveVoiceMode({
 
     } catch {
       releaseRecognition(session)
-
       setSessionPhase(session, 'paused')
-
-      setNotice(
-        'Unable to start microphone. Click Resume to try again.'
-      )
+      setNotice('Unable to start microphone. Click Resume to try again.')
     }
   }
 
@@ -782,7 +1018,6 @@ function LiveVoiceMode({
     setMuted(false)
 
     dialogRef.current?.showModal()
-
     latest.current.onSessionChange(true)
   }
 
@@ -806,35 +1041,24 @@ function LiveVoiceMode({
     }
 
     sessionRef.current = session
-
     startListening(session)
   }
 
   const toggleMute = () => {
     const session = sessionRef.current
-
     if (!session) return
 
     session.muted = !session.muted
-
     setMuted(session.muted)
 
     if (
       session.muted &&
-      ['starting', 'listening', 'ready'].includes(
-        session.phase
-      )
+      ['starting', 'listening', 'ready'].includes(session.phase)
     ) {
       clearTimeout(session.timer)
-
       releaseRecognition(session)
-
       setSessionPhase(session, 'paused')
-
-    } else if (
-      !session.muted &&
-      session.phase === 'paused'
-    ) {
+    } else if (!session.muted && session.phase === 'paused') {
       startListening(session)
     }
   }
@@ -842,45 +1066,30 @@ function LiveVoiceMode({
   const resume = () => {
     const session = sessionRef.current
 
-    if (
-      !session ||
-      session.phase !== 'paused'
-    ) return
+    if (!session || session.phase !== 'paused') return
 
     if (session.turns >= 8) {
-      setNotice(
-        'Demo session complete. End and start a new session.'
-      )
-
+      setNotice('Demo session complete. End and start a new session.')
       return
     }
 
     session.muted = false
-
     setMuted(false)
-
     startListening(session)
   }
 
   const interrupt = () => {
     const session = sessionRef.current
-
     if (!session) return
 
     if (session.phase === 'thinking') {
       session.skipAnswer = true
       session.muted = true
-
       setMuted(true)
       setNotice('Stopping response...')
-
       void latest.current.onStop()
-
-    } else if (
-      ['speaking', 'synthesizing'].includes(session.phase)
-    ) {
+    } else if (['speaking', 'synthesizing'].includes(session.phase)) {
       releaseAudio(session)
-
       listenAgain(session)
     }
   }
@@ -898,14 +1107,12 @@ function LiveVoiceMode({
 
   return (
     <>
-      <button
-        type="button"
+      <button type="button"
         className="attachment-button"
         aria-label="Start live voice mode"
         title="Live Voice — upload documents and clear the draft before starting"
         disabled={disabled}
-        onClick={openVoice}
-      >
+        onClick={openVoice}>
         <Headphones size={20} />
       </button>
 
@@ -919,62 +1126,46 @@ function LiveVoiceMode({
           endSession()
         }}
       >
-
         <div className="ocr-scanner-header">
           <div className="ocr-header-info">
-
             <div className="ocr-header-icon">
               <Headphones size={24} />
             </div>
-
             <div>
               <h2>Live Voice</h2>
-              <p>
-                Document conversation · ElevenLabs voice
-              </p>
+              <p>Document conversation · ElevenLabs voice</p>
             </div>
-
           </div>
 
-          <button
-            type="button"
+          <button type="button"
             className="ocr-close-button"
             onClick={endSession}
-            aria-label="End voice conversation"
-          >
+            aria-label="End voice conversation">
             <X size={20} />
           </button>
         </div>
 
         <div className="ocr-scanner-body">
-
-          <div
-            className="ocr-camera-section"
+          <div className="ocr-camera-section"
             role="status"
-            aria-live="polite"
-          >
+            aria-live="polite">
 
-            <div
-              className="ocr-header-icon"
+            <div className="ocr-header-icon"
               style={{
                 width: 100,
                 height: 100,
                 borderRadius: '50%'
-              }}
-            >
-              {phase === 'speaking'
-                ? <Volume2 size={45} />
-                : phase === 'thinking' ||
-                  phase === 'synthesizing'
-                  ? (
-                    <LoaderCircle
-                      size={45}
-                      className="ocr-spin"
-                    />
-                  )
-                  : muted
-                    ? <MicOff size={45} />
-                    : <Mic size={45} />}
+              }}>
+              <NexusAvatar
+                state={
+                  phase === 'speaking' ? 'speaking'
+                    : phase === 'thinking' || phase === 'synthesizing'
+                      ? 'think'
+                      : phase === 'idle' ? 'wave' : 'idle'
+                }
+                size={90}
+                animated={animated}
+              />
             </div>
 
             <strong>{labels[phase]}</strong>
@@ -983,7 +1174,6 @@ function LiveVoiceMode({
               {language === 'hi-IN' ? 'Hindi' : 'English'}
               {' · Turn-based voice'}
             </small>
-
           </div>
 
           {transcript && (
@@ -1007,163 +1197,140 @@ function LiveVoiceMode({
           )}
 
           {phase === 'idle' ? (
-
-            <button
-              type="button"
+            <button type="button"
               className="ocr-scan-button"
-              onClick={beginSession}
-            >
-              <Mic size={18} />
-              Start Conversation
+              onClick={beginSession}>
+              <Mic size={18} /> Start Conversation
             </button>
-
           ) : (
+            <div className="ocr-camera-controls" style={{ marginTop: 18 }}>
 
-            <div
-              className="ocr-camera-controls"
-              style={{ marginTop: 18 }}
-            >
-
-              <button
-                type="button"
+              <button type="button"
                 className="ocr-secondary-button"
-                onClick={toggleMute}
-              >
-                {muted
-                  ? <Mic size={18} />
-                  : <MicOff size={18} />}
-
+                onClick={toggleMute}>
+                {muted ? <Mic size={18} /> : <MicOff size={18} />}
                 {muted ? 'Unmute' : 'Mute mic'}
               </button>
 
               {phase === 'paused' && (
-                <button
-                  type="button"
+                <button type="button"
                   className="ocr-secondary-button"
-                  onClick={resume}
-                >
+                  onClick={resume}>
                   Resume
                 </button>
               )}
 
-              {[
-                'thinking',
-                'synthesizing',
-                'speaking'
-              ].includes(phase) && (
-                <button
-                  type="button"
+              {['thinking', 'synthesizing', 'speaking'].includes(phase) && (
+                <button type="button"
                   className="ocr-secondary-button"
-                  onClick={interrupt}
-                >
-                  <Square size={15} />
-                  Interrupt
+                  onClick={interrupt}>
+                  <Square size={15} /> Interrupt
                 </button>
               )}
 
-              <button
-                type="button"
+              <button type="button"
                 className="ocr-secondary-button"
                 onClick={endSession}
-                style={{ color: '#b74747' }}
-              >
-                <PhoneOff size={17} />
-                End
+                style={{ color: '#b74747' }}>
+                <PhoneOff size={17} /> End
               </button>
-
             </div>
           )}
 
-          <p
-            style={{
-              fontSize: 11,
-              opacity: 0.7,
-              marginTop: 14
-            }}
-          >
+          <p style={{ fontSize: 11, opacity: 0.7, marginTop: 14 }}>
             The microphone listens between AI answers,
             not during playback. Long spoken answers
             are limited to 3,000 characters.
           </p>
-
         </div>
       </dialog>
     </>
   )
 }
-
-// MAIN DASHBOARD
-
 function Dashboard({
   token,
   user,
   onLogout,
-  theme,
+  themePreference,
   onThemeChange
 }) {
   const [files, setFiles] = useState([])
   const [documents, setDocuments] = useState([])
-
-  const [
-    selectedDocuments,
-    setSelectedDocuments
-  ] = useState([])
-
-  const [
-    activeDocumentIds,
-    setActiveDocumentIds
-  ] = useState([])
-
+  const [selectedDocuments, setSelectedDocuments] = useState([])
+  const [activeDocumentIds, setActiveDocumentIds] = useState([])
   const [mode, setMode] = useState('auto')
   const [question, setQuestion] = useState('')
   const [messages, setMessages] = useState([])
-
   const [uploading, setUploading] = useState(false)
   const [loading, setLoading] = useState(false)
-
   const [streamingText, setStreamingText] = useState('')
   const [stopping, setStopping] = useState(false)
   const [streamNotice, setStreamNotice] = useState('')
-
   const activeStreamRef = useRef(null)
-
   const [error, setError] = useState('')
   const [connected, setConnected] = useState(null)
-  const [socketConnected, setSocketConnected] =
-    useState(false)
-
+  const [socketConnected, setSocketConnected] = useState(false)
   const [activePage, setActivePage] = useState('chat')
   const [profileOpen, setProfileOpen] = useState(false)
   const [voiceOpen, setVoiceOpen] = useState(false)
-
   const settingsRef = useRef(null)
   const profileRef = useRef(null)
+
+  const guideKey = `docunexus-guide-${user?.id || user?.email || 'default'}`
+
+  const [guideDismissed, setGuideDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(guideKey) === 'dismissed'
+    } catch {
+      return false
+    }
+  })
+
+  const dismissGuide = () => {
+    setGuideDismissed(true)
+    try {
+      localStorage.setItem(guideKey, 'dismissed')
+    } catch {
+      // State remains available for this session.
+    }
+  }
+
+  const openSettings = sectionId => {
+    setProfileOpen(false)
+    const dialog = settingsRef.current
+
+    if (!dialog) return
+    if (!dialog.open) dialog.showModal()
+
+    requestAnimationFrame(() => {
+      dialog.querySelector(`#${sectionId}`)?.scrollIntoView({
+        block: 'start'
+      })
+    })
+  }
 
   const voicePreferenceKey =
     `docunexus-voice-${user?.id || 'default'}`
 
-  const [voicePreferences, setVoicePreferences] =
-    useState(() => {
-      try {
-        const value = JSON.parse(
-          localStorage.getItem(voicePreferenceKey) || '{}'
-        )
+  const [voicePreferences, setVoicePreferences] = useState(() => {
+    try {
+      const value = JSON.parse(
+        localStorage.getItem(voicePreferenceKey) || '{}'
+      )
 
-        return {
-          language:
-            value.language === 'hi-IN'
-              ? 'hi-IN'
-              : 'en-IN',
-          autoSpeak: value.autoSpeak !== false
-        }
-
-      } catch {
-        return {
-          language: 'en-IN',
-          autoSpeak: true
-        }
+      return {
+        language: value.language === 'hi-IN' ? 'hi-IN' : 'en-IN',
+        autoSpeak: value.autoSpeak !== false,
+        animations: value.animations !== false
       }
-    })
+    } catch {
+      return {
+        language: 'en-IN',
+        autoSpeak: true,
+        animations: true
+      }
+    }
+  })
 
   useEffect(() => {
     try {
@@ -1188,33 +1355,16 @@ function Dashboard({
     const closeOnEscape = event => {
       if (event.key === 'Escape') {
         setProfileOpen(false)
-
-        profileRef.current
-          ?.querySelector('button')
-          ?.focus()
+        profileRef.current?.querySelector('button')?.focus()
       }
     }
 
-    document.addEventListener(
-      'pointerdown',
-      closeOutside
-    )
-
-    document.addEventListener(
-      'keydown',
-      closeOnEscape
-    )
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
 
     return () => {
-      document.removeEventListener(
-        'pointerdown',
-        closeOutside
-      )
-
-      document.removeEventListener(
-        'keydown',
-        closeOnEscape
-      )
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
     }
   }, [profileOpen])
 
@@ -1222,41 +1372,19 @@ function Dashboard({
     () => window.innerWidth > 768
   )
 
-  const [documentSearch, setDocumentSearch] =
-    useState('')
-
-  const [contextOpen, setContextOpen] =
-    useState(false)
-
-  const [dragging, setDragging] =
-    useState(false)
-
-  const [copiedIndex, setCopiedIndex] =
-    useState(null)
-
-  const [conversations, setConversations] =
-    useState([])
-
-  const [conversationId, setConversationId] =
-    useState(null)
-
-  const [conversationTitle, setConversationTitle] =
-    useState('')
-
-  const [chatSearch, setChatSearch] =
-    useState('')
-
-  const [historyLoading, setHistoryLoading] =
-    useState(false)
-
-  const [historyError, setHistoryError] =
-    useState('')
-
-  const [conversationBusy, setConversationBusy] =
-    useState(false)
-
-  const [openMenu, setOpenMenu] =
-    useState(null)
+  const [documentSearch, setDocumentSearch] = useState('')
+  const [contextOpen, setContextOpen] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const [copiedIndex, setCopiedIndex] = useState(null)
+  const [conversations, setConversations] = useState([])
+  const [conversationId, setConversationId] = useState(null)
+  const [conversationTitle, setConversationTitle] = useState('')
+  const [chatSearch, setChatSearch] = useState('')
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyLoaded, setHistoryLoaded] = useState(false)
+  const [historyError, setHistoryError] = useState('')
+  const [conversationBusy, setConversationBusy] = useState(false)
+  const [openMenu, setOpenMenu] = useState(null)
 
   const fileInputRef = useRef(null)
   const chatContainerRef = useRef(null)
@@ -1264,15 +1392,40 @@ function Dashboard({
   const searchRef = useRef(null)
   const historyRequestRef = useRef(0)
 
-  const busy =
-    uploading || loading || conversationBusy
+  const busy = uploading || loading || conversationBusy
+
+  const showGuide =
+    !guideDismissed &&
+    connected === true &&
+    historyLoaded &&
+    !historyLoading &&
+    !historyError &&
+    documents.length === 0 &&
+    conversations.length === 0
+
+  useEffect(() => {
+    if (guideDismissed || connected !== true || !historyLoaded) return
+
+    if (documents.length > 0 || conversations.length > 0) {
+      setGuideDismissed(true)
+      try {
+        localStorage.setItem(guideKey, 'dismissed')
+      } catch {
+        // Guide remains dismissed for this session.
+      }
+    }
+  }, [
+    guideDismissed,
+    connected,
+    historyLoaded,
+    documents.length,
+    conversations.length,
+    guideKey
+  ])
 
   // AUTHENTICATED API REQUESTS
 
-  const authenticatedFetch = async (
-    url,
-    options = {}
-  ) => {
+  const authenticatedFetch = async (url, options = {}) => {
     const response = await fetch(url, {
       ...options,
       headers: {
@@ -1283,28 +1436,18 @@ function Dashboard({
 
     if (response.status === 401) {
       onLogout()
-
-      throw new Error(
-        'Session expired. Please sign in again.'
-      )
+      throw new Error('Session expired. Please sign in again.')
     }
 
     return response
   }
 
-  const readResponse = async (
-    response,
-    fallback
-  ) => {
-    const data = await response.json().catch(
-      () => ({})
-    )
+  const readResponse = async (response, fallback) => {
+    const data = await response.json().catch(() => ({}))
 
     if (!response.ok) {
       throw new Error(
-        typeof data.detail === 'string'
-          ? data.detail
-          : fallback
+        typeof data.detail === 'string' ? data.detail : fallback
       )
     }
 
@@ -1326,7 +1469,6 @@ function Dashboard({
 
       setDocuments(data.documents || [])
       setConnected(true)
-
     } catch (err) {
       setConnected(false)
       setError(err.message)
@@ -1353,13 +1495,12 @@ function Dashboard({
 
       if (requestId === historyRequestRef.current) {
         setConversations(data.conversations || [])
+        setHistoryLoaded(true)
       }
-
     } catch (err) {
       if (requestId === historyRequestRef.current) {
         setHistoryError(err.message)
       }
-
     } finally {
       if (requestId === historyRequestRef.current) {
         setHistoryLoading(false)
@@ -1377,7 +1518,6 @@ function Dashboard({
   useEffect(() => {
     const handleConnect = () => {
       setSocketConnected(true)
-
       socket.emit('ping_server')
     }
 
@@ -1387,53 +1527,26 @@ function Dashboard({
 
     const handleConnectionError = error => {
       setSocketConnected(false)
-
-      console.error(
-        'Socket connection failed:',
-        error.message
-      )
+      console.error('Socket connection failed:', error.message)
     }
 
     const handlePong = data => {
-      console.info(
-        'Socket.IO connection verified:',
-        data.status
-      )
+      console.info('Socket.IO connection verified:', data.status)
     }
 
     socket.on('connect', handleConnect)
-
-    socket.on(
-      'disconnect',
-      handleDisconnect
-    )
-
-    socket.on(
-      'connect_error',
-      handleConnectionError
-    )
-
+    socket.on('disconnect', handleDisconnect)
+    socket.on('connect_error', handleConnectionError)
     socket.on('pong_server', handlePong)
 
     socket.auth = { token }
-
     socket.connect()
 
     return () => {
       socket.off('connect', handleConnect)
-
-      socket.off(
-        'disconnect',
-        handleDisconnect
-      )
-
-      socket.off(
-        'connect_error',
-        handleConnectionError
-      )
-
+      socket.off('disconnect', handleDisconnect)
+      socket.off('connect_error', handleConnectionError)
       socket.off('pong_server', handlePong)
-
       socket.disconnect()
     }
   }, [token])
@@ -1444,13 +1557,14 @@ function Dashboard({
     const container = chatContainerRef.current
 
     if (activePage === 'chat' && container) {
-      container.scrollTo({
-        top: container.scrollHeight,
+          container.scrollTo({
+          top: messages.length || loading || streamingText
+  ||      streamNotice || error
+          ? container.scrollHeight
+          : 0,
         behavior:
           loading ||
-          window.matchMedia(
-            '(prefers-reduced-motion: reduce)'
-          ).matches
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches
             ? 'auto'
             : 'smooth'
       })
@@ -1472,16 +1586,10 @@ function Dashboard({
       }
     }
 
-    document.addEventListener(
-      'keydown',
-      handleEscape
-    )
+    document.addEventListener('keydown', handleEscape)
 
     return () => {
-      document.removeEventListener(
-        'keydown',
-        handleEscape
-      )
+      document.removeEventListener('keydown', handleEscape)
     }
   }, [])
 
@@ -1493,23 +1601,19 @@ function Dashboard({
       .includes(documentSearch.toLowerCase())
   )
 
-  const filteredConversations =
-    conversations.filter(chat =>
-      (chat.title || 'Untitled conversation')
-        .toLowerCase()
-        .includes(chatSearch.toLowerCase())
-    )
+  const filteredConversations = conversations.filter(chat =>
+    (chat.title || 'Untitled conversation')
+      .toLowerCase()
+      .includes(chatSearch.toLowerCase())
+  )
 
   const totalChunks = documents.reduce(
-    (total, doc) =>
-      total + (Number(doc.total_chunks) || 0),
+    (total, doc) => total + (Number(doc.total_chunks) || 0),
     0
   )
 
   const activeDocumentNames = documents
-    .filter(doc =>
-      activeDocumentIds.includes(doc.document_id)
-    )
+    .filter(doc => activeDocumentIds.includes(doc.document_id))
     .map(doc => cleanFilename(doc.filename))
 
   const modeLabel =
@@ -1542,7 +1646,6 @@ function Dashboard({
     setMode('auto')
     setContextOpen(false)
     setOpenMenu(null)
-
     clearFiles()
   }
 
@@ -1555,7 +1658,6 @@ function Dashboard({
     ) return
 
     resetConversation()
-
     setActivePage('chat')
 
     if (window.innerWidth <= 768) {
@@ -1590,9 +1692,7 @@ function Dashboard({
       const conversation = data.conversation
       const savedMessages = data.messages || []
 
-      setConversationId(
-        conversation.conversation_id
-      )
+      setConversationId(conversation.conversation_id)
 
       setConversationTitle(
         conversation.title || 'Untitled conversation'
@@ -1625,18 +1725,14 @@ function Dashboard({
       setStreamNotice('')
       setCopiedIndex(null)
       setContextOpen(false)
-
       clearFiles()
-
       setActivePage('chat')
 
       if (window.innerWidth <= 768) {
         setSidebarOpen(false)
       }
-
     } catch (err) {
       setHistoryError(err.message)
-
     } finally {
       setConversationBusy(false)
     }
@@ -1662,7 +1758,6 @@ function Dashboard({
       setHistoryError(
         'Enter a name between 1 and 150 characters.'
       )
-
       return
     }
 
@@ -1689,16 +1784,12 @@ function Dashboard({
       )
 
       if (conversationId === chat.conversation_id) {
-        setConversationTitle(
-          data.title || newTitle
-        )
+        setConversationTitle(data.title || newTitle)
       }
 
       await loadConversations()
-
     } catch (err) {
       setHistoryError(err.message)
-
     } finally {
       setConversationBusy(false)
     }
@@ -1711,9 +1802,9 @@ function Dashboard({
 
     setOpenMenu(null)
 
-    if (!window.confirm(
-      `Delete "${chat.title}" permanently?`
-    )) return
+    if (!window.confirm(`Delete "${chat.title}" permanently?`)) {
+      return
+    }
 
     setConversationBusy(true)
     setHistoryError('')
@@ -1721,25 +1812,18 @@ function Dashboard({
     try {
       const response = await authenticatedFetch(
         `${API_URL}/conversations/${chat.conversation_id}`,
-        {
-          method: 'DELETE'
-        }
+        { method: 'DELETE' }
       )
 
-      await readResponse(
-        response,
-        'Unable to delete conversation.'
-      )
+      await readResponse(response, 'Unable to delete conversation.')
 
       if (conversationId === chat.conversation_id) {
         resetConversation()
       }
 
       await loadConversations()
-
     } catch (err) {
       setHistoryError(err.message)
-
     } finally {
       setConversationBusy(false)
     }
@@ -1829,7 +1913,6 @@ function Dashboard({
         setSelectedDocuments(
           successful.map(item => item.document_id)
         )
-
         setMode('selected')
       }
 
@@ -1842,10 +1925,8 @@ function Dashboard({
           ).join('\n')
         )
       }
-
     } catch (err) {
       setError(err.message)
-
     } finally {
       setUploading(false)
     }
@@ -1855,7 +1936,6 @@ function Dashboard({
 
   const changeMode = nextMode => {
     if (busy) return
-
     setMode(nextMode)
     setSelectedDocuments([])
   }
@@ -1869,7 +1949,6 @@ function Dashboard({
           .map(doc => doc.document_id)
           .filter(docId => docId !== id)
       )
-
     } else {
       setSelectedDocuments(previous =>
         previous.includes(id)
@@ -1883,10 +1962,7 @@ function Dashboard({
 
   // AI STREAMING CHAT
 
-  const sendMessage = async (
-    event,
-    voiceQuestion
-  ) => {
+  const sendMessage = async (event, voiceQuestion) => {
     event?.preventDefault()
 
     const currentQuestion = (
@@ -1895,17 +1971,12 @@ function Dashboard({
         : question
     ).trim()
 
-    if (
-      !currentQuestion ||
-      busy ||
-      activeStreamRef.current
-    ) return
+    if (!currentQuestion || busy || activeStreamRef.current) return
 
     if (!socket.connected) {
       setError(
         'Real-time connection unavailable. Please wait for Live Connected.'
       )
-
       return
     }
 
@@ -1913,24 +1984,16 @@ function Dashboard({
       setError(
         'Upload the attached documents before sending your question.'
       )
-
       return
     }
 
     if (!documents.length) {
-      setError(
-        'Please attach and upload a document first.'
-      )
-
+      setError('Please attach and upload a document first.')
       return
     }
 
-    if (
-      mode === 'selected' &&
-      !selectedDocuments.length
-    ) {
+    if (mode === 'selected' && !selectedDocuments.length) {
       setError('Select at least one document.')
-
       return
     }
 
@@ -1971,16 +2034,11 @@ function Dashboard({
     try {
       const stream = startChatStream({
         payload,
-
         onToken: content => {
-          setStreamingText(
-            previous => previous + content
-          )
+          setStreamingText(previous => previous + content)
 
           setStreamNotice(previous =>
-            previous.startsWith('Analyzing')
-              ? ''
-              : previous
+            previous.startsWith('Analyzing') ? '' : previous
           )
         },
 
@@ -1991,24 +2049,17 @@ function Dashboard({
 
       activeStreamRef.current = stream
 
-      const { status, data } =
-        await stream.promise
+      const { status, data } = await stream.promise
 
       activeStreamRef.current = null
-
       setStopping(false)
 
       if (status === 'cancelled') {
-        setMessages(
-          previous => previous.slice(0, -1)
-        )
-
+        setMessages(previous => previous.slice(0, -1))
         setQuestion(currentQuestion)
-
         setStreamNotice(
           'Generation stopped. Your question has been restored.'
         )
-
         return
       }
 
@@ -2019,8 +2070,7 @@ function Dashboard({
         setConversationId(data.conversation_id)
 
         if (!conversationId) {
-          const title =
-            currentQuestion.replace(/\s+/g, ' ')
+          const title = currentQuestion.replace(/\s+/g, ' ')
 
           setConversationTitle(
             title.length > 60
@@ -2030,20 +2080,14 @@ function Dashboard({
         }
       }
 
-      setActiveDocumentIds(
-        data.document_ids || []
-      )
-
+      setActiveDocumentIds(data.document_ids || [])
       setMode('auto')
       setSelectedDocuments([])
 
       setMessages(previous => [
         ...previous.map((message, index) =>
           index === previous.length - 1
-            ? {
-                ...message,
-                id: data.user_message_id
-              }
+            ? { ...message, id: data.user_message_id }
             : message
         ),
         {
@@ -2068,21 +2112,15 @@ function Dashboard({
       setError(err.message)
       setStreamNotice('')
       setQuestion(currentQuestion)
-
-      setMessages(
-        previous => previous.slice(0, -1)
-      )
+      setMessages(previous => previous.slice(0, -1))
 
       if (
-        err.message ===
-        'Session expired. Please sign in again.'
+        err.message === 'Session expired. Please sign in again.'
       ) {
         onLogout()
       }
-
     } finally {
       activeStreamRef.current = null
-
       setStreamingText('')
       setStopping(false)
       setLoading(false)
@@ -2097,34 +2135,24 @@ function Dashboard({
     if (!stream || stopping) return
 
     setStopping(true)
-
-    setStreamNotice(
-      'Stopping generation...'
-    )
+    setStreamNotice('Stopping generation...')
 
     try {
       const response = await stream.stop()
 
-      if (activeStreamRef.current !== stream) {
-        return
-      }
+      if (activeStreamRef.current !== stream) return
 
       if (!response?.accepted) {
         setStopping(false)
-
         setStreamNotice(
           response?.message ||
           'The response is already finalizing.'
         )
       }
-
     } catch (err) {
-      if (activeStreamRef.current !== stream) {
-        return
-      }
+      if (activeStreamRef.current !== stream) return
 
       setStopping(false)
-
       setStreamNotice(
         err.message ||
         'Unable to confirm stop. Please try again.'
@@ -2134,20 +2162,14 @@ function Dashboard({
 
   // COPY AI REPLY
 
-  const copyAnswer = async (
-    content,
-    index
-  ) => {
+  const copyAnswer = async (content, index) => {
     try {
       await navigator.clipboard.writeText(content)
-
       setCopiedIndex(index)
 
       setTimeout(() => {
         setCopiedIndex(previous =>
-          previous === index
-            ? null
-            : previous
+          previous === index ? null : previous
         )
       }, 2000)
 
@@ -2171,7 +2193,6 @@ function Dashboard({
 
   const openChat = () => {
     setActivePage('chat')
-
     loadDocuments()
   }
 
@@ -2181,20 +2202,15 @@ function Dashboard({
     }
 
     setQuestion(item.prompt)
-
     questionRef.current?.focus()
   }
-
-  // MAIN USER INTERFACE
+    // MAIN USER INTERFACE
 
   return (
     <div className="app-shell">
+      <style>{premiumWorkspaceStyles}</style>
 
-      <div
-        className={`workspace ${
-          sidebarOpen ? '' : 'sidebar-collapsed'
-        }`}
-      >
+      <div className={`workspace ${sidebarOpen ? '' : 'sidebar-collapsed'}`}>
 
         {sidebarOpen && (
           <aside className="sidebar">
@@ -2202,15 +2218,11 @@ function Dashboard({
             {/* SIDEBAR BRAND */}
 
             <div className="sidebar-brand">
-
               <div className="brand">
                 <NexusLogo size={43} />
 
                 <div>
-                  <h2>
-                    DocuNexus <span>AI</span>
-                  </h2>
-
+                  <h2>DocuNexus <span>AI</span></h2>
                   <p>Intelligence Studio</p>
                 </div>
               </div>
@@ -2223,12 +2235,21 @@ function Dashboard({
               >
                 <PanelLeftClose size={19} />
               </button>
-
             </div>
 
             {/* WORKSPACE NAVIGATION */}
 
             <div className="sidebar-scroll">
+
+              <button
+                type="button"
+                className="dn-new-chat"
+                disabled={busy || voiceOpen}
+                onClick={startNewChat}
+              >
+                <Plus size={18} />
+                New Chat
+              </button>
 
               <div className="section-label">
                 WORKSPACE
@@ -2238,12 +2259,12 @@ function Dashboard({
 
                 <button
                   type="button"
-                  className={`nav-item ${
-                    activePage === 'chat' ? 'active' : ''
-                  }`}
+                  className={`nav-item ${activePage === 'chat' ? 'active' : ''}`}
                   disabled={busy}
-                  onClick={startNewChat}
-                  title="Start a fresh conversation"
+                  onClick={() => {
+                    if (activePage !== 'chat') openChat()
+                  }}
+                  title="Open Intelligence Studio"
                 >
                   <Sparkles size={19} />
                   <span>AI Studio</span>
@@ -2260,11 +2281,7 @@ function Dashboard({
 
                 <button
                   type="button"
-                  className={`nav-item ${
-                    activePage === 'repository'
-                      ? 'active'
-                      : ''
-                  }`}
+                  className={`nav-item ${activePage === 'repository' ? 'active' : ''}`}
                   disabled={busy}
                   onClick={openKnowledgeRepository}
                 >
@@ -2279,7 +2296,6 @@ function Dashboard({
               <section className="chat-history-section">
 
                 <div className="history-heading">
-
                   <h3>RECENT CONVERSATIONS</h3>
 
                   <button
@@ -2292,16 +2308,12 @@ function Dashboard({
                   >
                     <RefreshCw
                       size={14}
-                      className={
-                        historyLoading ? 'spin' : ''
-                      }
+                      className={historyLoading ? 'spin' : ''}
                     />
                   </button>
-
                 </div>
 
                 <div className="search-wrapper">
-
                   <Search size={15} />
 
                   <input
@@ -2314,42 +2326,35 @@ function Dashboard({
                       setChatSearch(event.target.value)
                     }
                   />
-
                 </div>
 
                 {historyError && (
-                  <p
-                    className="history-error"
-                    role="alert"
-                  >
+                  <p className="history-error" role="alert">
                     {historyError}
                   </p>
                 )}
 
                 <div className="conversation-list">
 
-                  {historyLoading &&
-                    !conversations.length && (
-                      <p className="history-empty">
-                        Loading conversations...
-                      </p>
-                    )}
+                  {historyLoading && !conversations.length && (
+                    <p className="history-empty">
+                      Loading conversations...
+                    </p>
+                  )}
 
-                  {!historyLoading &&
-                    !filteredConversations.length && (
-                      <p className="history-empty">
-                        {chatSearch
-                          ? 'No matching conversations.'
-                          : 'Your conversations will appear here.'}
-                      </p>
-                    )}
+                  {!historyLoading && !filteredConversations.length && (
+                    <p className="history-empty">
+                      {chatSearch
+                        ? 'No matching conversations.'
+                        : 'Your conversations will appear here.'}
+                    </p>
+                  )}
 
                   {filteredConversations.map(chat => (
                     <div
                       key={chat.conversation_id}
                       className={`conversation-item ${
-                        conversationId ===
-                        chat.conversation_id
+                        conversationId === chat.conversation_id
                           ? 'active-conversation'
                           : ''
                       }`}
@@ -2361,16 +2366,13 @@ function Dashboard({
                         disabled={busy}
                         title={chat.title}
                         onClick={() =>
-                          openConversation(
-                            chat.conversation_id
-                          )
+                          openConversation(chat.conversation_id)
                         }
                       >
                         <MessageSquare size={16} />
 
                         <span>
-                          {chat.title ||
-                            'Untitled conversation'}
+                          {chat.title || 'Untitled conversation'}
                         </span>
                       </button>
 
@@ -2381,14 +2383,12 @@ function Dashboard({
                           className="conversation-menu-button"
                           aria-label={`Actions for ${chat.title}`}
                           aria-expanded={
-                            openMenu ===
-                            chat.conversation_id
+                            openMenu === chat.conversation_id
                           }
                           disabled={busy}
                           onClick={() =>
                             setOpenMenu(previous =>
-                              previous ===
-                              chat.conversation_id
+                              previous === chat.conversation_id
                                 ? null
                                 : chat.conversation_id
                             )
@@ -2397,36 +2397,30 @@ function Dashboard({
                           <MoreHorizontal size={17} />
                         </button>
 
-                        {openMenu ===
-                          chat.conversation_id && (
-                            <div className="conversation-menu">
+                        {openMenu === chat.conversation_id && (
+                          <div className="conversation-menu">
 
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  renameConversation(chat)
-                                }
-                              >
-                                <Pencil size={14} />
-                                Rename
-                              </button>
+                            <button
+                              type="button"
+                              onClick={() => renameConversation(chat)}
+                            >
+                              <Pencil size={14} />
+                              Rename
+                            </button>
 
-                              <button
-                                type="button"
-                                className="delete-action"
-                                onClick={() =>
-                                  deleteConversation(chat)
-                                }
-                              >
-                                <Trash2 size={14} />
-                                Delete
-                              </button>
+                            <button
+                              type="button"
+                              className="delete-action"
+                              onClick={() => deleteConversation(chat)}
+                            >
+                              <Trash2 size={14} />
+                              Delete
+                            </button>
 
-                            </div>
-                          )}
+                          </div>
+                        )}
 
                       </div>
-
                     </div>
                   ))}
 
@@ -2437,26 +2431,18 @@ function Dashboard({
             {/* SIDEBAR FOOTER */}
 
             <div className="sidebar-bottom">
-
               <div className="sidebar-footer">
 
                 <span className="mini-logo">
-                  {(user?.name || 'U')
-                    .charAt(0)
-                    .toUpperCase()}
+                  {(user?.name || 'U').charAt(0).toUpperCase()}
                 </span>
 
                 <div className="profile-details">
-
-                  <strong>
-                    {user?.name || 'User'}
-                  </strong>
+                  <strong>{user?.name || 'User'}</strong>
 
                   <small title={user?.email}>
-                    {user?.email ||
-                      'Personal workspace'}
+                    {user?.email || 'Personal workspace'}
                   </small>
-
                 </div>
 
                 <button
@@ -2496,12 +2482,10 @@ function Dashboard({
               )}
 
               <div className="page-heading">
-
                 <h2>
                   {activePage === 'repository'
                     ? 'Knowledge Repository'
-                    : conversationTitle ||
-                      'Intelligence Studio'}
+                    : conversationTitle || 'Intelligence Studio'}
                 </h2>
 
                 <p>
@@ -2509,8 +2493,8 @@ function Dashboard({
                     ? 'Manage and explore your documents'
                     : 'Your personal knowledge workspace'}
                 </p>
-
               </div>
+
             </div>
 
             <div className="topbar-right">
@@ -2532,13 +2516,11 @@ function Dashboard({
                     : 'Real-time connection unavailable'
                 }
               >
-
                 <span
                   className={`status-dot ${
                     connected === false
                       ? 'offline'
-                      : socketConnected &&
-                        connected === true
+                      : socketConnected && connected === true
                         ? 'online'
                         : 'pending'
                   }`}
@@ -2547,14 +2529,12 @@ function Dashboard({
                 <span>
                   {connected === false
                     ? 'Offline'
-                    : socketConnected &&
-                      connected === true
+                    : socketConnected && connected === true
                       ? 'Live Connected'
                       : connected === true
                         ? 'API Connected'
                         : 'Connecting'}
                 </span>
-
               </div>
 
               {/* KNOWLEDGE REPOSITORY SHORTCUT */}
@@ -2567,11 +2547,13 @@ function Dashboard({
                 title="Open knowledge repository"
               >
                 <Files size={17} />
-
-                <span>
-                  {documents.length} PDFs
-                </span>
+                <span>{documents.length} PDFs</span>
               </button>
+
+              <ThemeToggle
+                  themePreference={themePreference}
+                  onThemeChange={onThemeChange}
+                   />
 
               {/* PROFILE MENU */}
 
@@ -2591,9 +2573,7 @@ function Dashboard({
                     setProfileOpen(previous => !previous)
                   }
                 >
-                  {(user?.name || 'U')
-                    .charAt(0)
-                    .toUpperCase()}
+                  {(user?.name || 'U').charAt(0).toUpperCase()}
                 </button>
 
                 {profileOpen && (
@@ -2603,43 +2583,61 @@ function Dashboard({
                   >
 
                     <div className="docunexus-profile-info">
-
-                      <strong>
-                        {user?.name || 'User'}
-                      </strong>
+                      <strong>{user?.name || 'User'}</strong>
 
                       <small>
-                        {user?.email ||
-                          'Personal workspace'}
+                        {user?.email || 'Personal workspace'}
                       </small>
-
                     </div>
 
                     <button
                       type="button"
-                      onClick={() => {
-                        setProfileOpen(false)
-                        settingsRef.current?.showModal()
-                      }}
+                      onClick={() =>
+                        openSettings('dn-account-settings')
+                      }
                     >
-                      <Settings size={17} />
-                      Profile &amp; preferences
+                      <User size={17} />
+                      My Profile
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => {
-                        onThemeChange()
-                        setProfileOpen(false)
-                      }}
+                      onClick={() =>
+                        openSettings('dn-appearance-settings')
+                      }
                     >
-                      {theme === 'dark'
-                        ? <Sun size={17} />
-                        : <Moon size={17} />}
+                      <Settings size={17} />
+                      Appearance
+                    </button>
 
-                      {theme === 'dark'
-                        ? 'Light mode'
-                        : 'Dark mode'}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openSettings('dn-voice-settings')
+                      }
+                    >
+                      <Headphones size={17} />
+                      Voice &amp; Language
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openSettings('dn-usage-settings')
+                      }
+                    >
+                      <Database size={17} />
+                      Storage &amp; Usage
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openSettings('dn-help-settings')
+                      }
+                    >
+                      <HelpCircle size={17} />
+                      Help &amp; Getting Started
                     </button>
 
                     <button
@@ -2655,11 +2653,9 @@ function Dashboard({
 
                   </div>
                 )}
-
               </div>
 
             </div>
-
           </header>
 
           {/* ADVANCED PROFILE SETTINGS */}
@@ -2679,13 +2675,8 @@ function Dashboard({
                 </div>
 
                 <div>
-                  <h2>
-                    Profile &amp; Preferences
-                  </h2>
-
-                  <p>
-                    Manage your personal workspace preferences
-                  </p>
+                  <h2>Profile &amp; Preferences</h2>
+                  <p>Manage your personal workspace preferences</p>
                 </div>
 
               </div>
@@ -2694,9 +2685,7 @@ function Dashboard({
                 type="button"
                 className="ocr-close-button"
                 aria-label="Close profile"
-                onClick={() =>
-                  settingsRef.current?.close()
-                }
+                onClick={() => settingsRef.current?.close()}
               >
                 <X size={21} />
               </button>
@@ -2707,20 +2696,18 @@ function Dashboard({
 
               {/* ACCOUNT DETAILS */}
 
-              <div className="ocr-page-result">
-
-                <h3
-                  style={{ margin: '0 0 14px' }}
-                >
+              <div
+                className="ocr-page-result"
+                id="dn-account-settings"
+              >
+                <h3 style={{ margin: '0 0 14px' }}>
                   My account
                 </h3>
 
                 <div className="ocr-header-info">
 
                   <div className="ocr-header-icon">
-                    {(user?.name || 'U')
-                      .charAt(0)
-                      .toUpperCase()}
+                    {(user?.name || 'U').charAt(0).toUpperCase()}
                   </div>
 
                   <div
@@ -2729,25 +2716,32 @@ function Dashboard({
                       overflowWrap: 'anywhere'
                     }}
                   >
+                    <strong>{user?.name || 'User'}</strong>
 
-                    <strong>
-                      {user?.name || 'User'}
-                    </strong>
-
-                    <p
-                      style={{
-                        fontSize: 13,
-                        margin: '4px 0'
-                      }}
-                    >
-                      {user?.email ||
-                        'Personal workspace'}
+                    <p style={{ fontSize: 13, margin: '4px 0' }}>
+                      {user?.email || 'Personal workspace'}
                     </p>
-
                   </div>
+
                 </div>
 
-                <div className="ocr-stats">
+                <small>
+                  Account details are read-only until the
+                  account update API is added.
+                </small>
+              </div>
+
+              {/* STORAGE AND USAGE */}
+
+              <div
+                className="ocr-page-result"
+                id="dn-usage-settings"
+              >
+                <h3 style={{ margin: '0 0 12px' }}>
+                  Storage &amp; Usage
+                </h3>
+
+                <div className="ocr-stats dn-usage-grid">
 
                   <div>
                     <strong>{documents.length}</strong>
@@ -2767,27 +2761,24 @@ function Dashboard({
                 </div>
 
                 <small>
-                  Account details are read-only in this version.
+                  Counts reflect the documents and conversations
+                  loaded in your workspace.
                 </small>
-
               </div>
 
               {/* VOICE PREFERENCES */}
 
-              <div className="ocr-page-result">
+              <div
+                className="ocr-page-result"
+                id="dn-voice-settings"
+              >
 
-                <h3
-                  style={{ margin: '0 0 14px' }}
-                >
+                <h3 style={{ margin: '0 0 14px' }}>
                   Voice preferences
                 </h3>
 
-                <label
-                  style={{
-                    display: 'grid',
-                    gap: 8
-                  }}
-                >
+                <label style={{ display: 'grid', gap: 8 }}>
+
                   Live voice language
 
                   <select
@@ -2800,13 +2791,10 @@ function Dashboard({
                       }))
                     }
                   >
-                    <option value="en-IN">
-                      English (India)
-                    </option>
 
-                    <option value="hi-IN">
-                      Hindi (India)
-                    </option>
+                    <option value="en-IN">English (India)</option>
+                    <option value="hi-IN">Hindi (India)</option>
+
                   </select>
 
                 </label>
@@ -2843,42 +2831,112 @@ function Dashboard({
                   }}
                 >
                   Browser speech recognition · ElevenLabs
-                  voice output. Preferences are saved in
-                  this browser.
+                  voice output. Preferences are saved in this
+                  browser.
                 </p>
 
               </div>
 
-              {/* APPEARANCE */}
+              {/* APPEARANCE SETTINGS */}
 
-              <div className="ocr-page-result">
-
-                <h3
-                  style={{ margin: '0 0 12px' }}
-                >
+              <div
+                className="ocr-page-result"
+                id="dn-appearance-settings"
+              >
+                <h3 style={{ margin: '0 0 12px' }}>
                   Appearance
                 </h3>
 
+                <label className="dn-pref-row">
+
+                  Theme
+
+                  <select
+                    className="ocr-secondary-button"
+                    value={themePreference}
+                    onChange={event =>
+                      onThemeChange(event.target.value)
+                    }
+                  >
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                    <option value="system">System</option>
+                  </select>
+
+                </label>
+
+                <label className="dn-pref-check">
+
+                  <input
+                    type="checkbox"
+                    checked={voicePreferences.animations}
+                    onChange={event =>
+                      setVoicePreferences(previous => ({
+                        ...previous,
+                        animations: event.target.checked
+                      }))
+                    }
+                  />
+
+                  Enable Nexus animations and cursor effects
+
+                </label>
+
                 <p
                   style={{
-                    fontSize: 13,
-                    margin: 0
+                    fontSize: 12,
+                    opacity: 0.8,
+                    marginTop: 12
                   }}
                 >
-                  Current theme:{' '}
-                  {theme === 'dark' ? 'Dark' : 'Light'}.
-                  Use the theme option in your profile menu
-                  to change it.
+                  System reduced-motion preferences are respected.
                 </p>
 
+              </div>
+
+              {/* HELP CENTER */}
+
+              <div
+                className="ocr-page-result"
+                id="dn-help-settings"
+              >
+                <h3 style={{ margin: '0 0 12px' }}>
+                  Help &amp; Getting Started
+                </h3>
+
+                <ol
+                  style={{
+                    paddingInlineStart: 20,
+                    fontSize: 13,
+                    lineHeight: 1.75
+                  }}
+                >
+                  <li>
+                    Attach a PDF and select Upload to index its
+                    contents.
+                  </li>
+                  <li>
+                    Choose Auto, All PDFs or select individual
+                    documents.
+                  </li>
+                  <li>
+                    Ask a question based on your selected documents.
+                  </li>
+                  <li>
+                    Use the scanner in the header for scanned
+                    pages or images.
+                  </li>
+                  <li>
+                    Use the headphones button for live voice
+                    conversations.
+                  </li>
+                </ol>
               </div>
 
               <button
                 type="button"
                 className="ocr-scan-button"
-                onClick={() =>
-                  settingsRef.current?.close()
-                }
+                onClick={() => settingsRef.current?.close()}
               >
                 Done
               </button>
@@ -2911,6 +2969,11 @@ function Dashboard({
                   <WelcomeScreen
                     user={user}
                     busy={busy}
+                    uploading={uploading}
+                    animated={voicePreferences.animations}
+                    showGuide={showGuide}
+                    onUpload={() => fileInputRef.current?.click()}
+                    onDismissGuide={dismissGuide}
                     onSuggestion={applySuggestion}
                   />
                 )}
@@ -2920,12 +2983,10 @@ function Dashboard({
                     key={message.id || index}
                     message={message}
                     token={token}
+                    animated={false}
                     copied={copiedIndex === index}
                     onCopy={() =>
-                      copyAnswer(
-                        message.content,
-                        index
-                      )
+                      copyAnswer(message.content, index)
                     }
                   />
                 ))}
@@ -2939,49 +3000,40 @@ function Dashboard({
                       role: 'assistant',
                       content: streamingText
                     }}
+                    animated={voicePreferences.animations}
                     streaming
                   />
                 )}
 
-                {/* LOADING STATE */}
+                {/* ANIMATED NEXUS THINKING STATE */}
 
                 {loading && !streamingText && (
                   <div
-                    className="loading-message"
+                    className="loading-message dn-thinking"
                     role="status"
                   >
-
-                    <LoaderCircle
-                      size={18}
-                      className="spin"
+                    <NexusAvatar
+                      state="think"
+                      size={43}
+                      animated={voicePreferences.animations}
                     />
 
-                    {streamNotice ||
-                      'Analyzing your documents...'}
-
+                    {streamNotice || 'Analyzing your documents...'}
                   </div>
                 )}
 
-                {(!loading || streamingText) &&
-                  streamNotice && (
-                    <div
-                      className="loading-message"
-                      role="status"
-                    >
-                      {streamNotice}
-                    </div>
-                  )}
+                {(!loading || streamingText) && streamNotice && (
+                  <div className="loading-message" role="status">
+                    {streamNotice}
+                  </div>
+                )}
 
                 {/* ERROR MESSAGE */}
 
                 {error && (
-                  <div
-                    className="error-message"
-                    role="alert"
-                  >
+                  <div className="error-message" role="alert">
 
                     <AlertCircle size={19} />
-
                     <span>{error}</span>
 
                     <button
@@ -3002,26 +3054,17 @@ function Dashboard({
               <div className="input-area">
 
                 <form
-                  className={`chat-input ${
-                    dragging ? 'dragging' : ''
-                  }`}
+                  className={`chat-input ${dragging ? 'dragging' : ''}`}
                   onSubmit={sendMessage}
                   onDragOver={event => {
                     event.preventDefault()
-
                     if (!busy) setDragging(true)
                   }}
-                  onDragLeave={() =>
-                    setDragging(false)
-                  }
+                  onDragLeave={() => setDragging(false)}
                   onDrop={event => {
                     event.preventDefault()
-
                     setDragging(false)
-
-                    selectFiles(
-                      event.dataTransfer.files
-                    )
+                    selectFiles(event.dataTransfer.files)
                   }}
                 >
 
@@ -3051,7 +3094,6 @@ function Dashboard({
                             className="file-item"
                             key={`${file.name}-${index}`}
                           >
-
                             <FileText size={17} />
 
                             <span title={file.name}>
@@ -3063,9 +3105,7 @@ function Dashboard({
                               className="remove-file"
                               disabled={busy}
                               aria-label={`Remove ${file.name}`}
-                              onClick={() =>
-                                removeFile(index)
-                              }
+                              onClick={() => removeFile(index)}
                             >
                               <X size={14} />
                             </button>
@@ -3081,20 +3121,18 @@ function Dashboard({
                         disabled={busy}
                         onClick={uploadDocuments}
                       >
-
-                        {uploading
-                          ? (
-                            <LoaderCircle
-                              size={16}
-                              className="spin"
-                            />
-                          )
-                          : <UploadCloud size={16} />}
+                        {uploading ? (
+                          <LoaderCircle
+                            size={16}
+                            className="spin"
+                          />
+                        ) : (
+                          <UploadCloud size={16} />
+                        )}
 
                         {uploading
                           ? 'Processing documents...'
                           : `Upload ${files.length} document(s)`}
-
                       </button>
 
                     </div>
@@ -3104,7 +3142,8 @@ function Dashboard({
 
                   <textarea
                     ref={questionRef}
-                    placeholder="Ask your knowledge base anything..."
+                    placeholder="Ask a question about your documents..."
+                    aria-label="Ask a question about your documents"
                     value={question}
                     maxLength={4000}
                     rows={2}
@@ -3119,7 +3158,6 @@ function Dashboard({
                         !event.nativeEvent.isComposing
                       ) {
                         event.preventDefault()
-
                         sendMessage(event)
                       }
                     }}
@@ -3133,9 +3171,7 @@ function Dashboard({
 
                       <AttachmentMenu
                         disabled={busy || voiceOpen}
-                        onPdf={() =>
-                          fileInputRef.current?.click()
-                        }
+                        onPdf={() => fileInputRef.current?.click()}
                         onFiles={selectFiles}
                         onError={setError}
                       />
@@ -3151,15 +3187,11 @@ function Dashboard({
                           aria-expanded={contextOpen}
                           disabled={busy}
                           onClick={() =>
-                            setContextOpen(
-                              previous => !previous
-                            )
+                            setContextOpen(previous => !previous)
                           }
                         >
                           <Files size={16} />
-
                           {modeLabel}
-
                           <ChevronDown size={14} />
                         </button>
 
@@ -3168,16 +3200,12 @@ function Dashboard({
 
                             <div className="context-heading">
 
-                              <strong>
-                                Document context
-                              </strong>
+                              <strong>Document context</strong>
 
                               <button
                                 type="button"
                                 aria-label="Close document context"
-                                onClick={() =>
-                                  setContextOpen(false)
-                                }
+                                onClick={() => setContextOpen(false)}
                               >
                                 <X size={16} />
                               </button>
@@ -3189,13 +3217,9 @@ function Dashboard({
                               <button
                                 type="button"
                                 className={`mode-button ${
-                                  mode === 'auto'
-                                    ? 'active'
-                                    : ''
+                                  mode === 'auto' ? 'active' : ''
                                 }`}
-                                onClick={() =>
-                                  changeMode('auto')
-                                }
+                                onClick={() => changeMode('auto')}
                               >
                                 <Sparkles size={14} />
                                 Auto
@@ -3204,13 +3228,9 @@ function Dashboard({
                               <button
                                 type="button"
                                 className={`mode-button ${
-                                  mode === 'all'
-                                    ? 'active'
-                                    : ''
+                                  mode === 'all' ? 'active' : ''
                                 }`}
-                                onClick={() =>
-                                  changeMode('all')
-                                }
+                                onClick={() => changeMode('all')}
                               >
                                 <Files size={14} />
                                 All PDFs
@@ -3230,9 +3250,7 @@ function Dashboard({
                                 aria-label="Search documents"
                                 value={documentSearch}
                                 onChange={event =>
-                                  setDocumentSearch(
-                                    event.target.value
-                                  )
+                                  setDocumentSearch(event.target.value)
                                 }
                               />
 
@@ -3247,6 +3265,7 @@ function Dashboard({
                               )}
 
                               {filteredDocuments.map(doc => (
+
                                 <label
                                   className="document-card"
                                   key={doc.document_id}
@@ -3265,9 +3284,7 @@ function Dashboard({
                                     }
                                     disabled={busy}
                                     onChange={() =>
-                                      toggleDocument(
-                                        doc.document_id
-                                      )
+                                      toggleDocument(doc.document_id)
                                     }
                                   />
 
@@ -3275,14 +3292,8 @@ function Dashboard({
 
                                   <div className="document-details">
 
-                                    <strong
-                                      title={cleanFilename(
-                                        doc.filename
-                                      )}
-                                    >
-                                      {cleanFilename(
-                                        doc.filename
-                                      )}
+                                    <strong title={cleanFilename(doc.filename)}>
+                                      {cleanFilename(doc.filename)}
                                     </strong>
 
                                     <small>
@@ -3298,8 +3309,8 @@ function Dashboard({
                                     )}
 
                                   </div>
-
                                 </label>
+
                               ))}
 
                             </div>
@@ -3307,9 +3318,7 @@ function Dashboard({
                             <button
                               type="button"
                               className="context-done"
-                              onClick={() =>
-                                setContextOpen(false)
-                              }
+                              onClick={() => setContextOpen(false)}
                             >
                               Done
                             </button>
@@ -3318,7 +3327,6 @@ function Dashboard({
                         )}
 
                       </div>
-
                     </div>
 
                     {/* COMPOSER RIGHT CONTROLS */}
@@ -3362,71 +3370,65 @@ function Dashboard({
                         }
                         language={voicePreferences.language}
                         autoSpeak={voicePreferences.autoSpeak}
-                        onAsk={text =>
-                          sendMessage(null, text)
-                        }
+                        animated={voicePreferences.animations}
+                        onAsk={text => sendMessage(null, text)}
                         onStop={stopGeneration}
                         onSessionChange={setVoiceOpen}
                       />
 
                       {/* SEND AND STOP BUTTON */}
 
-                      {loading &&
-                        activeStreamRef.current ? (
+                      {loading && activeStreamRef.current ? (
 
-                          <button
-                            type="button"
-                            className="send-button stop-generation-button"
-                            aria-label="Stop generation"
-                            title={
-                              stopping
-                                ? 'Stopping generation...'
-                                : 'Stop generation'
-                            }
-                            disabled={stopping}
-                            onClick={stopGeneration}
-                            style={{
-                              background: '#a73d37',
-                              borderColor: '#a73d37',
-                              color: '#fff'
-                            }}
-                          >
+                        <button
+                          type="button"
+                          className="send-button stop-generation-button"
+                          aria-label="Stop generation"
+                          title={
+                            stopping
+                              ? 'Stopping generation...'
+                              : 'Stop generation'
+                          }
+                          disabled={stopping}
+                          onClick={stopGeneration}
+                          style={{
+                            background: '#a73d37',
+                            borderColor: '#a73d37',
+                            color: '#fff'
+                          }}
+                        >
+                          {stopping ? (
+                            <LoaderCircle
+                              size={20}
+                              className="spin"
+                            />
+                          ) : (
+                            <Square
+                              size={16}
+                              fill="currentColor"
+                            />
+                          )}
+                        </button>
 
-                            {stopping ? (
-                              <LoaderCircle
-                                size={20}
-                                className="spin"
-                              />
-                            ) : (
-                              <Square
-                                size={16}
-                                fill="currentColor"
-                              />
-                            )}
+                      ) : (
 
-                          </button>
+                        <button
+                          type="submit"
+                          className="send-button"
+                          aria-label="Send message"
+                          disabled={
+                            busy ||
+                            !question.trim() ||
+                            files.length > 0
+                          }
+                        >
+                          <ArrowUp size={21} />
+                        </button>
 
-                        ) : (
-
-                          <button
-                            type="submit"
-                            className="send-button"
-                            aria-label="Send message"
-                            disabled={
-                              busy ||
-                              !question.trim() ||
-                              files.length > 0
-                            }
-                          >
-                            <ArrowUp size={21} />
-                          </button>
-
-                        )}
+                      )}
 
                     </div>
-
                   </div>
-
                 </form>
 
                 {/* COMPOSER FOOTER */}
@@ -3439,21 +3441,16 @@ function Dashboard({
                     {totalChunks} chunks
                   </span>
 
-                  <span>
-                    Powered by Groq AI
-                  </span>
+                  <span>Powered by Groq AI</span>
 
                 </div>
-
               </div>
-
             </main>
+
           )}
 
         </div>
-
       </div>
-
     </div>
   )
 }
@@ -3461,14 +3458,15 @@ function Dashboard({
 // ROOT APPLICATION
 
 function App() {
+
   const [session, setSession] = useState(null)
 
-  const [theme, setTheme] = useState(() => {
+  const [themePreference, setThemePreference] = useState(() => {
     try {
-      return localStorage.getItem(
-        'docunexus-theme'
-      ) === 'dark'
-        ? 'dark'
+      const value = localStorage.getItem('docunexus-theme')
+
+      return ['light', 'dark', 'system'].includes(value)
+        ? value
         : 'light'
 
     } catch {
@@ -3476,26 +3474,45 @@ function App() {
     }
   })
 
+  const [systemDark, setSystemDark] = useState(() =>
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  )
+
+  useEffect(() => {
+    const media = window.matchMedia(
+      '(prefers-color-scheme: dark)'
+    )
+
+    const update = () => setSystemDark(media.matches)
+
+    media.addEventListener('change', update)
+
+    return () => {
+      media.removeEventListener('change', update)
+    }
+  }, [])
+
+  const theme =
+    themePreference === 'system'
+      ? (systemDark ? 'dark' : 'light')
+      : themePreference
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme
 
     try {
       localStorage.setItem(
         'docunexus-theme',
-        theme
+        themePreference
       )
-
     } catch {
       // Theme remains available for this session.
     }
-  }, [theme])
+  }, [theme, themePreference])
 
   const handleLogin = (token, user) => {
     if (token && user) {
-      setSession({
-        token,
-        user
-      })
+      setSession({ token, user })
     }
   }
 
@@ -3503,18 +3520,14 @@ function App() {
     setSession(null)
   }
 
-  const toggleTheme = () => {
-    setTheme(previous =>
-      previous === 'dark'
-        ? 'light'
-        : 'dark'
-    )
+  const changeTheme = value => {
+    if (['light', 'dark', 'system'].includes(value)) {
+      setThemePreference(value)
+    }
   }
 
   if (!session) {
-    return (
-      <Login onLogin={handleLogin} />
-    )
+    return <Login onLogin={handleLogin} />
   }
 
   return (
@@ -3523,8 +3536,8 @@ function App() {
       token={session.token}
       user={session.user}
       onLogout={handleLogout}
-      theme={theme}
-      onThemeChange={toggleTheme}
+      themePreference={themePreference}
+      onThemeChange={changeTheme}
     />
   )
 }

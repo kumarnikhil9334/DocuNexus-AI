@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 
 import {
@@ -15,7 +14,6 @@ import {
 } from 'lucide-react'
 
 import './OCRScanner.css'
-
 
 const API_URL = (
   import.meta.env.VITE_API_URL ||
@@ -43,6 +41,7 @@ const rangeInputStyle = {
   font: 'inherit'
 }
 
+// IMAGE COMPRESSION
 
 async function encodeJPEG(
   source,
@@ -50,7 +49,6 @@ async function encodeJPEG(
   height,
   maxImageSize
 ) {
-
   const canvas = document.createElement('canvas')
 
   let scale = Math.min(
@@ -59,7 +57,6 @@ async function encodeJPEG(
   )
 
   for (let attempt = 0; attempt < 5; attempt++) {
-
     canvas.width = Math.max(
       1, Math.round(width * scale)
     )
@@ -102,17 +99,13 @@ async function encodeJPEG(
   throw new Error('Unable to compress image.')
 }
 
-
 async function convertImage(file, maxImageSize) {
-
   const url = URL.createObjectURL(file)
 
   try {
-
     const image = new window.Image()
 
     await new Promise((resolve, reject) => {
-
       image.onload = resolve
 
       image.onerror = () =>
@@ -133,16 +126,14 @@ async function convertImage(file, maxImageSize) {
       file.name.replace(/\.[^.]+$/, '') + '.jpg',
       { type: 'image/jpeg' }
     )
-
   } finally {
-
     URL.revokeObjectURL(url)
   }
 }
 
+// SMART SCANNER COMPONENT
 
 export default function OCRScanner({ token, disabled }) {
-
   const [mode, setMode] = useState('pdf')
   const [file, setFile] = useState(null)
   const [scanning, setScanning] = useState(false)
@@ -154,6 +145,7 @@ export default function OCRScanner({ token, disabled }) {
   const [cameraBusy, setCameraBusy] = useState(false)
 
   const [limits, setLimits] = useState(DEFAULT_LIMITS)
+
   const [fromPage, setFromPage] = useState('1')
   const [toPage, setToPage] = useState('')
 
@@ -164,11 +156,9 @@ export default function OCRScanner({ token, disabled }) {
   const requestRef = useRef(null)
   const cameraVersion = useRef(0)
 
-
-  // Load actual backend limits
+  // LOAD BACKEND LIMITS
 
   useEffect(() => {
-
     if (!token) return
 
     const controller = new AbortController()
@@ -183,12 +173,11 @@ export default function OCRScanner({ token, disabled }) {
         if (!response.ok) {
           throw new Error('Unable to load OCR limits')
         }
+
         return response.json()
       })
       .then((data) => {
-
         if (!controller.signal.aborted) {
-
           setLimits({
             ...DEFAULT_LIMITS,
             ...data
@@ -200,18 +189,18 @@ export default function OCRScanner({ token, disabled }) {
       })
 
     return () => controller.abort()
-
   }, [token])
 
+  // RESET PAGE RANGE
 
   const resetRange = () => {
     setFromPage('1')
     setToPage('')
   }
 
+  // STOP CAMERA
 
   const stopCamera = () => {
-
     cameraVersion.current += 1
 
     streamRef.current?.getTracks().forEach(
@@ -228,9 +217,9 @@ export default function OCRScanner({ token, disabled }) {
     setCameraBusy(false)
   }
 
+  // RESET SCANNER
 
   const resetScanner = () => {
-
     requestRef.current?.abort()
     requestRef.current = null
 
@@ -245,11 +234,10 @@ export default function OCRScanner({ token, disabled }) {
     setScanning(false)
   }
 
+  // CLOSE SCANNER
 
   const closeScanner = () => {
-
     if (scanning) {
-
       const approved = window.confirm(
         'Close the scanner? Server-side processing may continue.'
       )
@@ -258,14 +246,12 @@ export default function OCRScanner({ token, disabled }) {
     }
 
     dialogRef.current?.close()
+
     resetScanner()
   }
 
-
   useEffect(() => {
-
     return () => {
-
       cameraVersion.current += 1
 
       requestRef.current?.abort()
@@ -274,12 +260,11 @@ export default function OCRScanner({ token, disabled }) {
         (track) => track.stop()
       )
     }
-
   }, [])
 
+  // CHANGE SCANNING MODE
 
   const changeMode = (nextMode) => {
-
     stopCamera()
     resetRange()
 
@@ -294,9 +279,9 @@ export default function OCRScanner({ token, disabled }) {
     }
   }
 
+  // FILE VALIDATION
 
   const selectFile = (selectedFile) => {
-
     if (!selectedFile) return
 
     setError('')
@@ -341,17 +326,15 @@ export default function OCRScanner({ token, disabled }) {
     setFile(selectedFile)
   }
 
+  // START CAMERA
 
   const startCamera = async () => {
-
     setError('')
     setResult(null)
     setFile(null)
 
     if (!navigator.mediaDevices?.getUserMedia) {
-
       setError('Camera is unavailable in this browser.')
-
       return
     }
 
@@ -362,15 +345,12 @@ export default function OCRScanner({ token, disabled }) {
     setCameraBusy(true)
 
     try {
-
       const stream = await navigator.mediaDevices.getUserMedia({
-
         video: {
           facingMode: { ideal: 'environment' },
           width: { ideal: 1920 },
           height: { ideal: 1080 }
         },
-
         audio: false
       })
 
@@ -378,7 +358,6 @@ export default function OCRScanner({ token, disabled }) {
         version !== cameraVersion.current ||
         !videoRef.current
       ) {
-
         stream.getTracks().forEach(
           (track) => track.stop()
         )
@@ -395,33 +374,27 @@ export default function OCRScanner({ token, disabled }) {
       await videoRef.current.play()
 
     } catch {
-
       if (version === cameraVersion.current) {
-
         stopCamera()
 
         setError(
           'Unable to open camera. Check camera permissions.'
         )
       }
-
     } finally {
-
       if (version === cameraVersion.current) {
         setCameraBusy(false)
       }
     }
   }
 
+  // CAPTURE PHOTO
 
   const capturePhoto = async () => {
-
     const video = videoRef.current
 
     if (!video?.videoWidth || !video?.videoHeight) {
-
       setError('Camera is starting. Please try again.')
-
       return
     }
 
@@ -431,7 +404,6 @@ export default function OCRScanner({ token, disabled }) {
     setError('')
 
     try {
-
       const blob = await encodeJPEG(
         video,
         video.videoWidth,
@@ -453,9 +425,7 @@ export default function OCRScanner({ token, disabled }) {
       stopCamera()
 
     } catch (err) {
-
       if (version === cameraVersion.current) {
-
         setError(
           err.message || 'Unable to capture photo.'
         )
@@ -465,15 +435,13 @@ export default function OCRScanner({ token, disabled }) {
     }
   }
 
+  // SCAN DOCUMENT
 
   const scanDocument = async () => {
-
     if (!file || scanning || requestRef.current) return
 
     if (!token) {
-
       setError('Please sign in again.')
-
       return
     }
 
@@ -487,15 +455,12 @@ export default function OCRScanner({ token, disabled }) {
         : Number(toPage)
 
     if (mode === 'pdf') {
-
       if (
         !Number.isInteger(start) ||
         start < 1 ||
         start > limits.max_pdf_pages
       ) {
-
         setError('Enter a valid starting page.')
-
         return
       }
 
@@ -507,9 +472,7 @@ export default function OCRScanner({ token, disabled }) {
           end > limits.max_pdf_pages
         )
       ) {
-
         setError('Enter a valid ending page.')
-
         return
       }
 
@@ -517,7 +480,6 @@ export default function OCRScanner({ token, disabled }) {
         end !== null &&
         end - start + 1 > limits.max_scan_pages
       ) {
-
         setError(
           `Select up to ${limits.max_scan_pages} pages per scan.`
         )
@@ -544,7 +506,6 @@ export default function OCRScanner({ token, disabled }) {
     setCopied(false)
 
     try {
-
       const uploadFile =
         mode === 'pdf'
           ? file
@@ -560,14 +521,12 @@ export default function OCRScanner({ token, disabled }) {
       formData.append('file', uploadFile)
 
       if (mode === 'pdf') {
-
         formData.append(
           'from_page',
           String(start)
         )
 
         if (end !== null) {
-
           formData.append(
             'to_page',
             String(end)
@@ -579,11 +538,9 @@ export default function OCRScanner({ token, disabled }) {
         `${API_URL}/ocr/scan`,
         {
           method: 'POST',
-
           headers: {
             Authorization: `Bearer ${token}`
           },
-
           body: formData,
           signal: controller.signal
         }
@@ -594,7 +551,6 @@ export default function OCRScanner({ token, disabled }) {
       )
 
       if (!response.ok) {
-
         throw new Error(
           typeof data.detail === 'string'
             ? data.detail
@@ -607,30 +563,23 @@ export default function OCRScanner({ token, disabled }) {
       }
 
     } catch (err) {
-
       if (!controller.signal.aborted) {
-
         setError(
           err.message || 'Unable to scan document.'
         )
       }
-
     } finally {
-
       if (requestRef.current === controller) {
-
         requestRef.current = null
-
         setScanning(false)
       }
     }
   }
 
+  // COPY EXTRACTED TEXT
 
   const copyText = async () => {
-
     try {
-
       await navigator.clipboard.writeText(
         result?.text || ''
       )
@@ -638,14 +587,13 @@ export default function OCRScanner({ token, disabled }) {
       setCopied(true)
 
     } catch {
-
       setError('Unable to copy extracted text.')
     }
   }
 
+  // SELECT NEXT PDF PAGES
 
   const selectNextPages = () => {
-
     if (!result) return
 
     setFromPage(
@@ -658,10 +606,10 @@ export default function OCRScanner({ token, disabled }) {
     setError('')
   }
 
-
   return (
-
     <>
+
+      {/* SMART SCANNER BUTTON */}
 
       <button
         type="button"
@@ -669,13 +617,13 @@ export default function OCRScanner({ token, disabled }) {
         disabled={disabled}
         onClick={() => dialogRef.current?.showModal()}
       >
-
         <ScanSearch size={17} />
 
-        OCR Scanner
+        Smart Scanner
 
       </button>
 
+      {/* SMART SCANNER MODAL */}
 
       <dialog
         ref={dialogRef}
@@ -685,8 +633,10 @@ export default function OCRScanner({ token, disabled }) {
           event.preventDefault()
           closeScanner()
         }}
-        aria-label="Intelligent OCR Scanner"
+        aria-label="Smart Scanner"
       >
+
+        {/* HEADER */}
 
         <div className="ocr-scanner-header">
 
@@ -697,13 +647,11 @@ export default function OCRScanner({ token, disabled }) {
             </div>
 
             <div>
-
-              <h2>Intelligent OCR Scanner</h2>
+              <h2>Smart Scanner</h2>
 
               <p>
-                Extract text from documents and images
+                Scan and extract text from documents and images
               </p>
-
             </div>
 
           </div>
@@ -719,8 +667,11 @@ export default function OCRScanner({ token, disabled }) {
 
         </div>
 
+        {/* SCANNER BODY */}
 
         <div className="ocr-scanner-body">
+
+          {/* SOURCE OPTIONS */}
 
           <div className="ocr-source-options">
 
@@ -762,9 +713,9 @@ export default function OCRScanner({ token, disabled }) {
 
           </div>
 
+          {/* FILE UPLOAD */}
 
           {mode !== 'camera' && (
-
             <>
 
               <input
@@ -788,11 +739,8 @@ export default function OCRScanner({ token, disabled }) {
                 className="ocr-upload-area"
                 disabled={scanning}
                 onClick={() => {
-
                   if (inputRef.current) {
-
                     inputRef.current.value = ''
-
                     inputRef.current.click()
                   }
                 }}
@@ -803,32 +751,27 @@ export default function OCRScanner({ token, disabled }) {
                   : <UploadCloud size={36} />}
 
                 <strong>
-
                   {file?.name || (
                     mode === 'pdf'
                       ? 'Upload PDF'
                       : 'Upload Image'
                   )}
-
                 </strong>
 
                 <small>
-
                   {mode === 'pdf'
                     ? `PDF · Maximum ${limits.max_pdf_mb} MB · ${limits.max_pdf_pages.toLocaleString()} pages`
                     : 'JPG, JPEG, PNG · Maximum 10 MB'}
-
                 </small>
 
               </button>
 
             </>
-
           )}
 
+          {/* PDF PAGE RANGE */}
 
           {mode === 'pdf' && file && (
-
             <div
               style={{
                 margin: '14px 0',
@@ -892,20 +835,17 @@ export default function OCRScanner({ token, disabled }) {
                   opacity: 0.8
                 }}
               >
-
                 Scan up to {limits.max_scan_pages} pages
                 at a time. Leave To page empty for
                 automatic range selection.
-
               </small>
 
             </div>
-
           )}
 
+          {/* CAMERA MODE */}
 
           {mode === 'camera' && (
-
             <div className="ocr-camera-section">
 
               <video
@@ -918,7 +858,6 @@ export default function OCRScanner({ token, disabled }) {
               />
 
               {file && !cameraActive && (
-
                 <div className="ocr-captured-message">
 
                   <CheckCircle size={20} />
@@ -926,7 +865,6 @@ export default function OCRScanner({ token, disabled }) {
                   Photo captured successfully
 
                 </div>
-
               )}
 
               {!cameraActive ? (
@@ -960,7 +898,6 @@ export default function OCRScanner({ token, disabled }) {
                     disabled={cameraBusy}
                     onClick={capturePhoto}
                   >
-
                     <Camera size={18} />
 
                     Capture Photo
@@ -972,7 +909,6 @@ export default function OCRScanner({ token, disabled }) {
                     className="ocr-secondary-button"
                     onClick={stopCamera}
                   >
-
                     <VideoOff size={18} />
 
                     Stop Camera
@@ -984,9 +920,9 @@ export default function OCRScanner({ token, disabled }) {
               )}
 
             </div>
-
           )}
 
+          {/* SCAN BUTTON */}
 
           <button
             type="button"
@@ -996,16 +932,12 @@ export default function OCRScanner({ token, disabled }) {
           >
 
             {scanning ? (
-
               <LoaderCircle
                 size={19}
                 className="ocr-spin"
               />
-
             ) : (
-
               <ScanSearch size={19} />
-
             )}
 
             {scanning
@@ -1016,18 +948,17 @@ export default function OCRScanner({ token, disabled }) {
 
           </button>
 
+          {/* ERROR MESSAGE */}
 
           {error && (
-
             <div className="ocr-error" role="alert">
               {error}
             </div>
-
           )}
 
+          {/* SCANNED RESULTS */}
 
           {result && (
-
             <div className="ocr-result">
 
               <div className="ocr-success">
@@ -1040,41 +971,37 @@ export default function OCRScanner({ token, disabled }) {
 
               </div>
 
+              {/* SCANNER STATISTICS */}
 
               <div className="ocr-stats">
 
                 <div>
-
                   <strong>
                     {result.scanned_pages}
                   </strong>
 
                   <small>Scanned pages</small>
-
                 </div>
 
                 <div>
-
                   <strong>
                     {result.ocr_pages}
                   </strong>
 
                   <small>OCR pages</small>
-
                 </div>
 
                 <div>
-
                   <strong>
                     {result.text?.length || 0}
                   </strong>
 
                   <small>Characters</small>
-
                 </div>
 
               </div>
 
+              {/* COPY RESULT */}
 
               <div className="ocr-result-heading">
 
@@ -1086,7 +1013,6 @@ export default function OCRScanner({ token, disabled }) {
                   onClick={copyText}
                   disabled={!result.text}
                 >
-
                   <Copy size={15} />
 
                   {copied ? 'Copied' : 'Copy'}
@@ -1095,9 +1021,9 @@ export default function OCRScanner({ token, disabled }) {
 
               </div>
 
+              {/* PAGE RESULTS */}
 
               {result.pages?.map((page) => (
-
                 <div
                   className="ocr-page-result"
                   key={page.page_number}
@@ -1105,43 +1031,39 @@ export default function OCRScanner({ token, disabled }) {
 
                   <div className="ocr-page-heading">
 
-                    <strong>Page {page.page_number}</strong>
+                    <strong>
+                      Page {page.page_number}
+                    </strong>
 
                     <small>{page.method}</small>
 
                   </div>
 
                   <pre>
-
                     {page.text || 'No visible text detected.'}
-
                   </pre>
 
                 </div>
-
               ))}
 
+              {/* NEXT PAGES */}
 
               {mode === 'pdf' &&
                 result.to_page < result.total_pages && (
-
                 <button
                   type="button"
                   className="ocr-secondary-button"
                   onClick={selectNextPages}
                   style={{ marginTop: '12px' }}
                 >
-
                   <ScanSearch size={18} />
 
                   Select Next Pages
 
                 </button>
-
               )}
 
             </div>
-
           )}
 
         </div>
@@ -1149,6 +1071,5 @@ export default function OCRScanner({ token, disabled }) {
       </dialog>
 
     </>
-
   )
 }
