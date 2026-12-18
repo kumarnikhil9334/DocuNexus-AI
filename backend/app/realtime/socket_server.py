@@ -26,12 +26,16 @@ from app.routes.chat_routes import (
 logger = logging.getLogger(__name__)
 
 
+# Allowed frontend origins
+
 ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:4173",
-    "http://127.0.0.1:4173"
+    "http://127.0.0.1:4173",
+    "https://docunexusai-two.vercel.app"
 ]
+
 
 sio = socketio.AsyncServer(
     async_mode="asgi",
